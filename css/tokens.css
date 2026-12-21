@@ -1,0 +1,52 @@
+/* Vendas de Assados · tokens de design
+   Mesmos nomes da referência (portal), com a marca em vinho #702A2A (= --marca-700).
+   Tema claro em :root; tema escuro em [data-tema=escuro] no <html>. */
+:root{
+  /* marca: vinho */
+  --marca-50:#fbf4f3;--marca-100:#f6e7e5;--marca-200:#ecccc8;--marca-300:#dea6a0;--marca-400:#c97a72;--marca-500:#ad5149;
+  --marca-600:#8e3a34;--marca-700:#702a2a;--marca-800:#5d2323;--marca-900:#4b1d1d;--marca-950:#2b0f0f;
+
+  /* neutros levemente quentes */
+  --superficie:#f8f6f5;--cartao:#fff;--elevada:#fff;--texto:#2a1d1d;--texto-2:#6b5b59;--apoio:#f1ecea;
+  --borda:#e8e0de;--borda-campo:#8f7f7c;--borda-elevada:#e8e0de;
+
+  --marca:var(--marca-700);--marca-hover:var(--marca-800);--texto-sobre-marca:#fff;--marca-suave:var(--marca-100);--marca-texto:var(--marca-700);
+  --foco:var(--marca-500);--realce:var(--marca-300);
+
+  /* semântica de estado */
+  --sucesso:#21613a;--sucesso-fundo:#e6f2ea;--alerta:#87500a;--alerta-fundo:#fcf0d8;
+  --perigo:#a3261f;--perigo-hover:#871d18;--perigo-fundo:#fbe8e6;--info:#3f5878;--info-fundo:#ecf0f6;
+
+  --sombra-1:0 1px 2px #2a1d1d0a;--sombra-2:0 4px 12px #2a1d1d10;--sombra-3:0 12px 32px #2a1d1d24;--sobreposicao:#1a0c0c8f;
+
+  /* gráficos (ordem de uso): vinho, âmbar assado, oliva, terracota, ardósia, areia */
+  --g1:#702a2a;--g2:#b07820;--g3:#4f7a5a;--g4:#c4604a;--g5:#5b6f8a;--g6:#a98c7c;
+  /* semântica dos gráficos financeiros */
+  --c-receita:var(--g1);--c-custo:var(--g2);--c-lucro:var(--g3);--c-despesa:var(--g4);
+  --c-grade:#efe9e7;--c-eixo:#cdbfbc;--c-banda:#f6f1f0;--c-neutro:#a3928f;
+  --seg-fundo:#fff;--sombra-rolagem:#2a1d1d26;
+
+  /* movimento (mesmos tempos e curva da referência) */
+  --curva:cubic-bezier(.2,0,0,1);--t-pressionar:.15s;--t-padrao:.18s;--t-painel:.22s;
+
+  /* medidas da casca */
+  --lateral:280px;--topo:62px;--raio:8px;--raio-cartao:16px;
+  color-scheme:light;
+}
+[data-tema=escuro]{
+  --superficie:#141011;--cartao:#1e1718;--elevada:#29201f;--texto:#f5efee;--texto-2:#c4b6b4;--apoio:#2e2423;
+  --borda:#3a2e2d;--borda-campo:#94817e;--borda-elevada:#5a4846;
+
+  --marca:var(--marca-400);--marca-hover:var(--marca-300);--texto-sobre-marca:var(--marca-950);--marca-suave:#3a1b1a;--marca-texto:var(--marca-300);
+  --foco:var(--marca-400);--realce:var(--marca-600);
+
+  --sucesso:#8cc29a;--sucesso-fundo:#1c3324;--alerta:#e5b25c;--alerta-fundo:#3a2c15;
+  --perigo:#f0948a;--perigo-hover:#f6b2aa;--perigo-fundo:#3d1b19;--info:#9fb4d0;--info-fundo:#1f2836;
+
+  --sombra-1:none;--sombra-2:none;--sombra-3:0 12px 32px #00000066;--sobreposicao:#000000b3;
+
+  --g1:#d98e86;--g2:#e5b25c;--g3:#8cc29a;--g4:#ee9a85;--g5:#9fb4d0;--g6:#cdb6a8;
+  --c-grade:#2c2322;--c-eixo:#54443f;--c-banda:#262021;--c-neutro:#7d6c69;
+  --seg-fundo:#3f3231;--sombra-rolagem:#00000066;
+  color-scheme:dark;
+}

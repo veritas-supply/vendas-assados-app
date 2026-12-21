@@ -1,0 +1,133 @@
+/* Vendas de Assados · PDV (tela Vender)
+   Celular primeiro: botões grandes de produto, carrinho, barra de total fixa embaixo e teclado numérico.
+
+   Estrutura esperada (montada pelo módulo js/modulos/vender.js):
+   <div class="pdv">
+     <section class="pdv-produtos">
+       <div class="pdv-cats chips">…<button class="chip" aria-pressed="true">Assados</button>…</div>
+       <div class="pdv-grade">
+         <button class="pdv-prod" style="--cor:var(--g1)">
+           <span class="pdv-prod-nome">Frango assado</span>
+           <span class="pdv-prod-preco">R$ 45,90 <small>/un</small></span>
+           <span class="pdv-prod-est">12 prontos</span>          (.baixo / .zero mudam a cor)
+           <span class="pdv-prod-qtd">2</span>                    (contador no carrinho; opcional)
+         </button>
+       </div>
+     </section>
+     <aside class="pdv-carrinho cartao">
+       <div class="carrinho-lista"><div class="carrinho-item">…</div></div>
+       <div class="carrinho-total"><span>Total</span><b>R$ 91,80</b></div>
+       <button class="btn grande bloco">Receber</button>
+     </aside>
+     <div class="pdv-barra">(só no celular) <div class="pdv-barra-total">…</div><button class="btn grande">…</button></div>
+   </div>
+   Teclado: <div class="teclado"><output class="teclado-visor">1,250 <small>kg</small></output>
+            <div class="teclado-teclas"><button>1</button>…<button class="apagar">⌫</button></div></div> */
+
+.pdv{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.pdv-produtos{min-width:0}
+.pdv-topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.pdv-cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px}
+.pdv-cats::-webkit-scrollbar{display:none}
+.pdv-cats .chip{height:40px;font-size:15px;flex:none}
+
+.pdv-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.pdv-prod{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:118px;padding:16px 16px 14px 20px;border-radius:16px;background:var(--cartao);border:1px solid var(--borda);box-shadow:var(--sombra-1);text-align:left;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:transform var(--t-pressionar),border-color var(--t-padrao),box-shadow var(--t-padrao),background var(--t-pressionar)}
+.pdv-prod::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--cor,var(--marca))}
+.pdv-prod:hover{border-color:var(--realce);box-shadow:var(--sombra-2)}
+.pdv-prod:active{transform:scale(.97);background:var(--marca-suave)}
+.pdv-prod.tocou{animation:tocou .3s var(--curva)}
+@keyframes tocou{40%{transform:scale(.95);background:var(--marca-suave)}}
+.pdv-prod:disabled{opacity:.45;cursor:not-allowed}
+.pdv-prod-nome{font-size:16.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-right:28px}
+.pdv-prod-preco{margin-top:auto;font-size:18px;font-weight:600;color:var(--marca-texto);font-variant-numeric:tabular-nums}
+.pdv-prod-preco small{font-size:13px;font-weight:500;color:var(--texto-2)}
+.pdv-prod-est{font-size:12.5px;color:var(--texto-2);font-variant-numeric:tabular-nums}
+.pdv-prod-est.baixo{color:var(--alerta);font-weight:600}
+.pdv-prod-est.zero{color:var(--perigo);font-weight:600}
+.pdv-prod-kg{position:absolute;right:12px;bottom:12px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--texto-2);background:var(--apoio);border-radius:6px;padding:1px 6px}
+.pdv-prod-qtd{position:absolute;top:10px;right:10px;min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--marca);color:var(--texto-sobre-marca);display:grid;place-items:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;animation:pipoca .22s var(--curva)}
+@keyframes pipoca{from{transform:scale(.4);opacity:0}}
+
+/* ---------- Carrinho ---------- */
+.pdv-carrinho{position:sticky;top:calc(var(--topo) + 20px);max-height:calc(100vh - var(--topo) - 40px);padding:0;overflow:hidden}
+.carrinho-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;border-bottom:1px solid var(--borda)}
+.carrinho-topo h2{font-size:17px;font-weight:600}
+.carrinho-lista{flex:1;overflow:auto;padding:4px 20px;min-height:120px}
+.carrinho-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--borda)}
+.carrinho-item:last-child{border-bottom:0}
+.carrinho-item-nome{font-size:15px;font-weight:500;line-height:1.3}
+.carrinho-item-det{font-size:13px;color:var(--texto-2);font-variant-numeric:tabular-nums}
+.carrinho-item-sub{font-size:15px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.carrinho-item-acoes{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.passo{display:inline-flex;align-items:center;border:1px solid var(--borda);border-radius:10px;overflow:hidden}
+.passo button{width:40px;height:36px;display:grid;place-items:center;color:var(--texto);transition:background var(--t-pressionar)}
+.passo button:hover{background:var(--apoio)}
+.passo output,.passo span{min-width:56px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;font-size:15px}
+.carrinho-vazio{padding:32px 0;text-align:center;color:var(--texto-2);font-size:14.5px}
+.carrinho-resumo{padding:14px 20px 18px;border-top:1px solid var(--borda);background:var(--cartao);display:flex;flex-direction:column;gap:6px}
+.carrinho-linha{display:flex;justify-content:space-between;font-size:14.5px;color:var(--texto-2);font-variant-numeric:tabular-nums}
+.carrinho-total{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0 10px}
+.carrinho-total span{font-size:15px;font-weight:500;color:var(--texto-2)}
+.carrinho-total b{font-size:32px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--texto)}
+
+/* ---------- Barra fixa do celular ---------- */
+.pdv-barra{display:none}
+
+/* ---------- Pagamento ---------- */
+.formas{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.forma{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;padding:10px;border-radius:12px;border:1.5px solid var(--borda);background:var(--cartao);font-size:15px;font-weight:600;transition:border-color var(--t-pressionar),background var(--t-pressionar),transform var(--t-pressionar)}
+.forma .ico{width:24px;height:24px;color:var(--marca-texto)}
+.forma:hover{border-color:var(--borda-campo)}
+.forma:active{transform:scale(.97)}
+.forma[aria-pressed=true]{border-color:var(--marca);background:var(--marca-suave);color:var(--marca-texto)}
+.forma small{font-size:12px;font-weight:500;color:var(--texto-2)}
+.troco{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px;border-radius:12px;background:var(--sucesso-fundo);color:var(--sucesso);font-weight:600}
+.troco b{font-size:24px;font-variant-numeric:tabular-nums}
+.valores-rapidos{display:flex;gap:8px;flex-wrap:wrap}
+.valores-rapidos button{height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--borda);background:var(--cartao);font-weight:600;font-variant-numeric:tabular-nums}
+.valores-rapidos button:hover{background:var(--apoio)}
+
+/* ---------- Pix ---------- */
+.pix-caixa{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.pix-qr{width:min(260px,70vw);aspect-ratio:1;padding:12px;background:#fff;border-radius:16px;border:1px solid var(--borda)}
+.pix-qr svg{width:100%;height:100%}
+.pix-valor{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.pix-copia{width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all;padding:10px 12px;border-radius:10px;background:var(--apoio);color:var(--texto-2);text-align:left;max-height:84px;overflow:auto}
+
+/* ---------- Teclado numérico (peso / valor) ---------- */
+.teclado{display:flex;flex-direction:column;gap:12px;max-width:360px;margin:0 auto;width:100%}
+.teclado-visor{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;min-height:72px;padding:12px 16px;border-radius:14px;background:var(--apoio);font-size:40px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.2;overflow:hidden}
+.teclado-visor small{font-size:18px;font-weight:600;color:var(--texto-2)}
+.teclado-visor .pre{font-size:20px;font-weight:600;color:var(--texto-2);margin-right:auto}
+.teclado-info{display:flex;justify-content:space-between;font-size:14px;color:var(--texto-2);font-variant-numeric:tabular-nums}
+.teclado-info b{color:var(--texto)}
+.teclado-teclas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.teclado-teclas button{height:60px;border-radius:12px;background:var(--cartao);border:1px solid var(--borda);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;display:grid;place-items:center;touch-action:manipulation;transition:background var(--t-pressionar),transform .08s}
+.teclado-teclas button:hover{background:var(--apoio)}
+.teclado-teclas button:active{transform:scale(.95);background:var(--marca-suave)}
+.teclado-teclas .apagar{color:var(--texto-2)}
+.teclado-teclas .ok{background:var(--marca);color:var(--texto-sobre-marca);border-color:var(--marca);font-size:18px}
+.teclado-teclas .ok:hover{background:var(--marca-hover)}
+
+/* ---------- Telas menores ---------- */
+@media (max-width:1200px){
+  .pdv{grid-template-columns:minmax(0,1fr) 340px}
+}
+@media (max-width:979.98px){
+  .pdv{grid-template-columns:minmax(0,1fr);padding-bottom:96px}
+  .pdv-carrinho{display:none}
+  .pdv.mostra-carrinho .pdv-carrinho{display:flex;position:static;max-height:none}
+  .pdv-grade{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .pdv-prod{min-height:108px;padding:14px 12px 12px 18px}
+  .pdv-barra{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:25;align-items:center;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--cartao) 92%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);border-top:1px solid var(--borda);box-shadow:0 -6px 20px var(--sombra-rolagem)}
+  .pdv-barra-total{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2;text-align:left}
+  .pdv-barra-total small{font-size:13px;color:var(--texto-2)}
+  .pdv-barra-total b{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+  .pdv-barra .btn{flex:none;min-width:150px}
+}
+@media (max-width:400px){
+  .pdv-grade{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pdv-prod-nome{font-size:15.5px}
+  .teclado-teclas button{height:56px}
+}

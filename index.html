@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vendas de Assados</title>
+<meta name="description" content="Vendas, estoque, produção e resultados de um assador de carnes.">
+<meta name="theme-color" content="#702a2a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e1718" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Assados">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="icon" href="icones/icone-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<!-- A fonte carrega sem travar a página: sem rede, usa a fonte do sistema. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pdv.css">
+<link rel="stylesheet" href="css/operacao.css">
+<link rel="stylesheet" href="css/gestao.css">
+<script>
+  // Tema antes do primeiro desenho (evita piscar): localStorage('va_tema') ou a preferência do sistema.
+  (function () {
+    var t = localStorage.getItem('va_tema') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro');
+    document.documentElement.setAttribute('data-tema', t);
+  })();
+</script>
+</head>
+<body>
+
+<!-- ============================================================ Login -->
+<section class="login" id="tela-login" hidden aria-labelledby="login-titulo">
+  <button type="button" class="topo-ic login-tema" data-acao="tema" aria-label="Alternar tema"></button>
+  <div class="login-caixa">
+    <div class="login-marca">
+      <span class="lateral-logo" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+      </span>
+      <h1 id="login-titulo" data-nome-negocio>Meu Assados</h1>
+      <p>Entre para registrar vendas e acompanhar o negócio.</p>
+    </div>
+    <form id="form-login" novalidate>
+      <div class="campo">
+        <label for="login-email">E-mail</label>
+        <input id="login-email" name="email" type="email" autocomplete="username" inputmode="email" required>
+      </div>
+      <div class="campo">
+        <label for="login-senha">Senha</label>
+        <input id="login-senha" name="senha" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="campo" id="campo-chave" hidden>
+        <label for="login-chave">Chave pública (anon) do Supabase</label>
+        <input id="login-chave" name="chave" type="text" autocomplete="off" spellcheck="false" placeholder="eyJhbGciOi…">
+        <span class="ajuda">Fica salva só neste aparelho. Está em Project Settings › API Keys.</span>
+      </div>
+      <div class="aviso perigo" id="login-erro" role="alert" hidden></div>
+      <button class="btn grande bloco" type="submit">Entrar</button>
+    </form>
+    <p class="login-pe" id="login-pe">Vendas de assados</p>
+  </div>
+</section>
+
+<!-- ============================================================ Casca -->
+<div id="casca" hidden>
+  <a href="#app" class="sr" id="pular">Pular para o conteúdo</a>
+  <aside class="lateral" id="lateral" aria-label="Menu principal">
+    <div class="lateral-marca">
+      <span class="lateral-logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+      </span>
+      <div><b data-nome-negocio>Meu Assados</b><small>Vendas de assados</small></div>
+    </div>
+    <nav id="menu" aria-label="Telas"></nav>
+    <div class="lateral-pe">
+      <span class="lateral-av" aria-hidden="true" id="conta-av"></span>
+      <span class="conta" id="conta-email"></span>
+      <button type="button" class="topo-ic" data-acao="sair" aria-label="Sair" title="Sair"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
+    </div>
+  </aside>
+  <div class="veu" id="veu" aria-hidden="true"></div>
+
+  <header class="topo">
+    <button type="button" class="topo-ic topo-menu" id="bt-menu" aria-label="Abrir menu" aria-controls="lateral" aria-expanded="false">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>
+    </button>
+    <h1 class="topo-titulo" id="titulo-pagina">Início</h1>
+    <span class="esp"></span>
+    <span class="status-rede" id="status-rede" hidden>Sem internet</span>
+    <span class="topo-data" id="topo-data"></span>
+    <button type="button" class="topo-ic" data-acao="tema" aria-label="Alternar tema"></button>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+</div>
+
+<noscript><p style="padding:24px">Este aplicativo precisa de JavaScript ligado.</p></noscript>
+
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
