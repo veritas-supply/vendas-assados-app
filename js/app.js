@@ -23,6 +23,7 @@
    ?demo=reset recria os dados de exemplo. Ver js/demo.js. */
 
 import { sb, conectar, rpc, q, modoDemo, chaveSalva, mensagemErro } from './sb.js';
+import { DOMINIO_USUARIO } from './config.js';
 import { $, $$, ico, esc, toast, carregando } from './ui.js';
 
 export const MENU = [
@@ -131,7 +132,7 @@ function mostrarLogin(msg) {
   const precisaChave = !modoDemo() && !chaveSalva();
   $('#campo-chave').hidden = !precisaChave;
   $('#login-chave').required = precisaChave;
-  $('#login-pe').textContent = modoDemo() ? 'Modo demonstração: qualquer e-mail e senha entram.' : 'Vendas de assados';
+  $('#login-pe').textContent = modoDemo() ? 'Modo demonstração: qualquer usuário e senha entram.' : 'Vendas de assados';
   const erro = $('#login-erro');
   erro.hidden = !msg; erro.textContent = msg || '';
   setTimeout(() => $('#login-email').focus(), 50);
@@ -141,9 +142,11 @@ $('#form-login').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.currentTarget, botao = $('button[type=submit]', f), erro = $('#login-erro');
   // a chave só conta se o campo estiver à mostra (senão cria um segundo cliente com a mesma sessão)
-  const email = f.email.value.trim(), senha = f.senha.value, chave = $('#campo-chave').hidden ? '' : f.chave.value.trim();
+  // Aceita só um nome: "ze" vira "ze@assados.app" (o Supabase exige formato de e-mail, mas ele não precisa existir).
+  const usuario = f.email.value.trim().toLowerCase();
+  const email = usuario && !usuario.includes('@') ? `${usuario}@${DOMINIO_USUARIO}` : usuario, senha = f.senha.value, chave = $('#campo-chave').hidden ? '' : f.chave.value.trim();
   erro.hidden = true;
-  if (!email || !senha) { erro.textContent = 'Informe o e-mail e a senha.'; erro.hidden = false; return; }
+  if (!email || !senha) { erro.textContent = 'Informe o usuário e a senha.'; erro.hidden = false; return; }
   if (!$('#campo-chave').hidden && !chave) { erro.textContent = 'Informe a chave pública (anon) do Supabase.'; erro.hidden = false; f.chave.focus(); return; }
   botao.classList.add('ocupado'); botao.disabled = true;
   try {
@@ -171,7 +174,7 @@ function ligarAuth() {
 async function iniciar(sessao) {
   ctx.usuario = { id: sessao.user.id, email: sessao.user.email };
   ctx.demo = modoDemo();
-  $('#conta-email').textContent = sessao.user.email || '';
+  $('#conta-email').textContent = (sessao.user.email || '').replace('@' + DOMINIO_USUARIO, '');
   $('#conta-av').textContent = (sessao.user.email || '?').slice(0, 2);
   $('#tela-login').hidden = true;
   $('#casca').hidden = false;

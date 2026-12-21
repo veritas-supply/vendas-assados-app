@@ -3,3 +3,5 @@
 // NUNCA coloque a service_role key aqui.
 export const SUPABASE_URL = 'https://ylfzexgyodrbpljrfiaw.supabase.co';
 export const SUPABASE_KEY = '';
+// Login por nome: quem digita só "ze" entra como "ze@assados.app". No Supabase, crie o usuário com esse e-mail.
+export const DOMINIO_USUARIO = 'assados.app';

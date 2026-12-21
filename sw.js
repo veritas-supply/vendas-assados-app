@@ -1,7 +1,7 @@
 /* Service worker: guarda a casca do app em cache (abre rápido e sem rede).
    A API do Supabase (*.supabase.co) vai SEMPRE pela rede.
    A cada deploy, troque VERSAO: o app mostra "Nova versão disponível" e recarrega ao tocar. */
-const VERSAO = 'va-2026-12-21-2';
+const VERSAO = 'va-2026-12-21-3';
 const CASCA = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/base.css', 'css/pdv.css', 'css/operacao.css', 'css/gestao.css',
