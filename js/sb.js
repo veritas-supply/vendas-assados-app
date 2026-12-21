@@ -41,7 +41,7 @@ export async function conectar(chave) {
 }
 
 const TRADUCOES = [
-  [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
+  [/invalid login credentials/i, 'Usuário ou senha incorretos.'],
   [/email not confirmed/i, 'E-mail ainda não confirmado.'],
   [/failed to fetch|networkerror|load failed|network request failed/i, 'Sem conexão com a internet. Tente de novo.'],
   [/jwt expired|invalid jwt|refresh token/i, 'Sua sessão expirou. Entre de novo.'],
