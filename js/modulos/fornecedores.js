@@ -144,7 +144,7 @@ async function detalhe(el, ctx, id) {
       precos.sort((a, b) => (insPorId.get(a.insumo_id)?.nome || '').localeCompare(insPorId.get(b.insumo_id)?.nome || '', 'pt-BR'));
       const tab = tabela([
         { titulo: 'Insumo', principal: true, render: p => `<span class="forte">${esc(insPorId.get(p.insumo_id)?.nome || '(excluído)')}</span>` },
-        { titulo: 'Preço', alinhar: 'dir', render: p => `<span class="forte">${esc(brlU(p.preco))}</span><span class="g-por">/${esc(insPorId.get(p.insumo_id)?.unidade || 'un')}</span>` },
+        { titulo: 'Preço', alinhar: 'dir', render: p => `<span><span class="forte">${esc(brlU(p.preco))}</span><span class="g-por">/${esc(insPorId.get(p.insumo_id)?.unidade || 'un')}</span></span>` },
         { titulo: 'Custo médio atual', alinhar: 'dir', render: p => {
           const cm = +insPorId.get(p.insumo_id)?.custo_medio || 0;
           if (!cm) return '<span class="mudo">—</span>';

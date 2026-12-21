@@ -11,6 +11,7 @@ const CHAVE_CARRINHO = 'va_carrinho';
 const CHAVE_ULTIMA = 'va_ultima_venda';
 const r2 = n => Math.round((+n || 0) * 100) / 100;
 const r3 = n => Math.round((+n || 0) * 1000) / 1000;
+const precoP = p => +(p.preco_atual ?? p.preco_venda) || 0; // preço que vale (automático ou fixado)
 const vazioCarrinho = () => ({ itens: [], desconto: { tipo: 'rs', valor: 0 }, cliente: '', observacao: '', encomenda_id: null, encomenda_cliente: '', antecipados: [] });
 
 function lerCarrinho() {
@@ -43,7 +44,7 @@ export async function render(el, ctx) {
   async function carregar() {
     try {
       const [ps, fs] = await Promise.all([
-        ctx.q('v_produtos').select('*').eq('ativo', true).order('ordem').order('nome'),
+        ctx.q('v_produtos').select('*').eq('ativo', true).order('categoria_ordem').order('nome'),
         formasAtivas(ctx)
       ]);
       produtos = ps; formas = fs;
@@ -99,13 +100,6 @@ export async function render(el, ctx) {
   });
 
   const noCarrinho = id => car.itens.filter(i => i.produto_id === id).reduce((a, i) => a + i.quantidade, 0);
-  function textoEstoque(p) {
-    if (p.controle !== 'producao') return '';
-    const e = +p.estoque_pronto || 0;
-    if (e <= 0) return `<span class="pdv-prod-est zero">${ico('alerta', 'p')}Sem pronto</span>`;
-    const baixo = p.unidade_venda === 'kg' ? e < 1.5 : e <= 3;
-    return `<span class="pdv-prod-est${baixo ? ' baixo' : ''}">${p.unidade_venda === 'kg' ? qtd(e, 'kg') : num(e, 0)} pronto${p.unidade_venda === 'kg' || e === 1 ? '' : 's'}</span>`;
-  }
   function desenharGrade() {
     const lista = produtos.filter(p => (cat === 'todas' || String(p.categoria_id) === cat) && (!busca || p.nome.toLowerCase().includes(busca)));
     if (!produtos.length) {
@@ -115,10 +109,9 @@ export async function render(el, ctx) {
     if (!lista.length) { grade.innerHTML = vazio('Nenhum produto encontrado.', { icone: 'busca' }); return; }
     grade.innerHTML = lista.map(p => {
       const n = noCarrinho(p.id);
-      return `<button type="button" class="pdv-prod" data-id="${p.id}" style="--cor:${esc(p.cor || 'var(--marca)')}" aria-label="${esc(p.nome)}, ${esc(brl(p.preco_venda))} por ${p.unidade_venda === 'kg' ? 'quilo' : 'unidade'}">
+      return `<button type="button" class="pdv-prod" data-id="${p.id}" style="--cor:${esc(p.cor || 'var(--marca)')}" aria-label="${esc(p.nome)}, ${precoP(p) > 0 ? `${esc(brl(precoP(p)))} por ${p.unidade_venda === 'kg' ? 'quilo' : 'unidade'}` : 'sem preço'}">
         <span class="pdv-prod-nome">${esc(p.nome)}</span>
-        <span class="pdv-prod-preco">${brl(p.preco_venda)} <small>/${p.unidade_venda}</small></span>
-        ${textoEstoque(p)}
+        ${precoP(p) > 0 ? `<span class="pdv-prod-preco">${brl(precoP(p))} <small>/${p.unidade_venda}</small></span>` : '<span class="pdv-prod-preco sem-preco">Sem preço</span>'}
         ${p.unidade_venda === 'kg' ? '<span class="pdv-prod-kg">KG</span>' : ''}
         ${n > 0 ? `<span class="pdv-prod-qtd">${p.unidade_venda === 'kg' ? num(n, 3).replace(/0+$/, '').replace(/,$/, '') : num(n, 0)}</span>` : ''}
       </button>`;
@@ -143,33 +136,42 @@ export async function render(el, ctx) {
     if (longo) { longo = false; return; }
     const p = produtos.find(x => x.id === +b.dataset.id); if (!p) return;
     b.classList.remove('tocou'); void b.offsetWidth; b.classList.add('tocou');
-    if (p.unidade_venda === 'kg') pesar(p);
-    else adicionar(p, 1);
+    tocar(p);
   });
 
   // ---------------------------------------------------------------- carrinho: operações
   function salvar() { localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(car)); }
   function mudou() { salvar(); desenharGrade(); desenharCarrinhos(); }
-  function adicionar(p, quantidade, { somar = true } = {}) {
-    const it = car.itens.find(i => i.produto_id === p.id && i.unidade === 'un' && somar);
+  // produto sem preço (sem ficha técnica e sem preço fixado): pergunta o preço desta venda
+  async function pedirPreco(p) {
+    return teclado({ titulo: `Preço de ${p.nome}`, sub: `Este produto ainda não tem preço. Informe o preço por ${p.unidade_venda === 'kg' ? 'quilo' : 'unidade'} nesta venda (para fixar, vá em Produtos e preços).`, modo: 'brl', confirmarTexto: 'Continuar' });
+  }
+  async function tocar(p) {
+    let preco = precoP(p);
+    if (!(preco > 0)) { preco = await pedirPreco(p); if (preco === null) return; }
+    if (p.unidade_venda === 'kg') pesar(p, null, preco);
+    else adicionar(p, 1, { preco });
+  }
+  function adicionar(p, quantidade, { somar = true, preco = precoP(p) } = {}) {
+    const it = car.itens.find(i => i.produto_id === p.id && i.unidade === 'un' && somar && Math.abs(i.preco_unitario - preco) < 0.005);
     if (it) it.quantidade = r3(it.quantidade + quantidade);
-    else car.itens.push({ chave: Date.now() + Math.random(), produto_id: p.id, nome: p.nome, unidade: p.unidade_venda, preco_unitario: +p.preco_venda, quantidade: r3(quantidade) });
+    else car.itens.push({ chave: Date.now() + Math.random(), produto_id: p.id, nome: p.nome, unidade: p.unidade_venda, preco_unitario: r2(preco), quantidade: r3(quantidade) });
     mudou();
   }
-  async function pesar(p, item) {
-    const v = await teclado({ titulo: p.nome || item.nome, sub: 'Digite o peso na balança ou o valor em reais.', modo: 'kg', preco: item ? item.preco_unitario : +p.preco_venda, inicial: item?.quantidade, confirmarTexto: item ? 'Atualizar' : 'Adicionar' });
+  async function pesar(p, item, preco = precoP(p)) {
+    const v = await teclado({ titulo: p.nome || item.nome, sub: 'Digite o peso na balança ou o valor em reais.', modo: 'kg', preco: item ? item.preco_unitario : preco, inicial: item?.quantidade, confirmarTexto: item ? 'Atualizar' : 'Adicionar' });
     if (v === null) return;
     if (item) { item.quantidade = r3(v); mudou(); }
-    else adicionar(p, v, { somar: false });
+    else adicionar(p, v, { somar: false, preco });
   }
   async function ajustarProduto(id) {
     const p = produtos.find(x => x.id === id); if (!p) return;
-    if (p.unidade_venda === 'kg') return pesar(p);
+    if (p.unidade_venda === 'kg' || !(precoP(p) > 0)) return tocar(p);
     const atual = noCarrinho(p.id);
-    const v = await teclado({ titulo: p.nome, sub: 'Quantidade no carrinho', modo: 'un', preco: +p.preco_venda, inicial: atual || null, confirmarTexto: 'Confirmar', permitirZero: true });
+    const v = await teclado({ titulo: p.nome, sub: 'Quantidade no carrinho', modo: 'un', preco: precoP(p), inicial: atual || null, confirmarTexto: 'Confirmar', permitirZero: true });
     if (v === null) return;
     car.itens = car.itens.filter(i => i.produto_id !== p.id || i.unidade !== 'un');
-    if (v > 0) car.itens.push({ chave: Date.now(), produto_id: p.id, nome: p.nome, unidade: 'un', preco_unitario: +p.preco_venda, quantidade: v });
+    if (v > 0) car.itens.push({ chave: Date.now(), produto_id: p.id, nome: p.nome, unidade: 'un', preco_unitario: precoP(p), quantidade: v });
     mudou();
   }
   async function editarQtd(item) {
@@ -329,7 +331,7 @@ export async function render(el, ctx) {
     for (const i of u.itens) {
       const p = produtos.find(x => x.id === i.produto_id);
       if (!p) continue;
-      car.itens.push({ chave: Date.now() + Math.random(), produto_id: p.id, nome: p.nome, unidade: p.unidade_venda, preco_unitario: +p.preco_venda, quantidade: i.quantidade });
+      car.itens.push({ chave: Date.now() + Math.random(), produto_id: p.id, nome: p.nome, unidade: p.unidade_venda, preco_unitario: precoP(p) || +i.preco_unitario || 0, quantidade: i.quantidade });
     }
     mudou();
     toast('Itens da última venda no carrinho.', 'info');

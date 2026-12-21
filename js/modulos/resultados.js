@@ -68,16 +68,20 @@ export async function render(el, ctx) {
     corpo.innerHTML = carregando('Calculando resultados…');
     const p = periodo(), a = anterior(p), hoje = hojeISO(), mIni = inicioMes(hoje);
     try {
-      const [res, ant, rank, pags, mesAtual, fixas] = await Promise.all([
+      const [res, ant, rank, pags, mesAtual, fixas, despPer] = await Promise.all([
         ctx.rpc('resultado', { p_inicio: p.ini, p_fim: p.fim, p_agrupar: st.agrupar }),
         ctx.rpc('resultado', { p_inicio: a.ini, p_fim: a.fim, p_agrupar: 'mes' }),
         ctx.rpc('ranking_produtos', { p_inicio: p.ini, p_fim: p.fim }),
         ctx.rpc('pagamentos_periodo', { p_inicio: p.ini, p_fim: p.fim }),
         ctx.rpc('resultado', { p_inicio: mIni, p_fim: hoje, p_agrupar: 'mes' }),
-        ctx.q('despesas').select('valor').eq('tipo', 'fixa').gte('data', mIni).lte('data', fimMes(mIni))
+        ctx.q('despesas').select('valor').eq('tipo', 'fixa').gte('data', mIni).lte('data', fimMes(mIni)),
+        ctx.q('despesas').select('valor,tipo').gte('data', p.ini).lte('data', p.fim)
       ]);
       linhas = res || [];
-      desenhar({ p, a, t: totais(linhas), tA: totais(ant || []), rank: rank || [], pags: pags || [], tM: totais(mesAtual || []), fixasMes: somar(fixas, 'valor'), mIni });
+      const t = totais(linhas);
+      t.fixas = somar(despPer.filter(d => d.tipo === 'fixa'), 'valor');
+      t.variaveis = t.despesas - t.fixas;
+      desenhar({ p, a, t, tA: totais(ant || []), rank: rank || [], pags: pags || [], tM: totais(mesAtual || []), fixasMes: somar(fixas, 'valor'), mIni });
     } catch (e) { corpo.innerHTML = erroHTML(e); }
   }
 
@@ -86,16 +90,16 @@ export async function render(el, ctx) {
     const pp = t.margem !== null && tA.margem !== null ? t.margem - tA.margem : null;
     corpo.innerHTML = `<div class="kpis g-kpis-res">
         ${kpi({ rotulo: 'Receita', valor: brl(t.receita), sub: `${num(t.vendas_qtd)} vendas · ticket ${brl(t.vendas_qtd ? t.receita / t.vendas_qtd : 0)}`, ...d('receita') })}
-        ${kpi({ rotulo: 'CMV', valor: brl(t.cmv), sub: t.receita ? `${pct(t.cmv / t.receita * 100, 1)} da receita` : '', ...d('cmv', true) })}
+        ${kpi({ rotulo: 'Custo do vendido', valor: brl(t.cmv), sub: t.receita ? `${pct(t.cmv / t.receita * 100, 1)} da receita` : 'insumos dos produtos', ...d('cmv', true) })}
         ${kpi({ rotulo: 'Taxas', valor: brl(t.taxas), sub: 'maquininha', ...d('taxas', true) })}
         ${kpi({ rotulo: 'Perdas', valor: brl(t.perdas), sub: 'ao custo', ...d('perdas', true) })}
-        ${kpi({ rotulo: 'Despesas', valor: brl(t.despesas), sub: 'fixas e variáveis', ...d('despesas', true) })}
-        ${kpi({ rotulo: 'Lucro', valor: brl(t.lucro), sub: 'vs. período anterior', ...d('lucro'), destaque: true })}
+        ${kpi({ rotulo: 'Despesas', valor: brl(t.despesas), sub: `fixas ${brl(t.fixas)} · var. ${brl(t.variaveis)}`, ...d('despesas', true) })}
+        ${kpi({ rotulo: 'Lucro', valor: brl(t.lucro), sub: 'já descontadas as despesas', ...d('lucro'), destaque: true })}
         ${kpi({ rotulo: 'Margem', valor: t.margem === null ? '—' : pct(t.margem, 1),
           sub: pp === null ? 'lucro ÷ receita' : `<span class="delta ${pp >= 0 ? 'sobe' : 'desce'}">${ico(pp >= 0 ? 'sobe' : 'desce')}${num(Math.abs(pp), 1)} p.p.</span>` })}
       </div>
       <div class="grade">
-        <section class="cartao c8"><div class="cartao-topo"><div><h2>Receita, custos, despesas e lucro</h2><p class="sub">Por ${st.agrupar === 'dia' ? 'dia' : st.agrupar === 'semana' ? 'semana (a partir de segunda)' : 'mês'} · custos = CMV + taxas + perdas</p></div></div>
+        <section class="cartao c8"><div class="cartao-topo"><div><h2>Receita, custos, despesas e lucro</h2><p class="sub">Por ${st.agrupar === 'dia' ? 'dia' : st.agrupar === 'semana' ? 'semana (a partir de segunda)' : 'mês'} · custos = custo dos produtos vendidos + taxas + perdas${st.agrupar !== 'mes' ? ' · cada despesa conta na data dela (o aluguel aparece inteiro no dia do vencimento)' : ''}</p></div></div>
           <div id="r-graf"></div></section>
         <section class="cartao c4"><div class="cartao-topo"><div><h2>Ponto de equilíbrio</h2><p class="sub">${esc(nomeMes(mIni))}</p></div></div><div id="r-pe"></div></section>
         <section class="cartao c6"><div class="cartao-topo"><div><h2>Demonstrativo (DRE)</h2><p class="sub">${esc(data(p.ini))} a ${esc(data(p.fim))}</p></div></div><div id="r-dre"></div></section>
@@ -121,15 +125,16 @@ export async function render(el, ctx) {
       ['(−) Descontos concedidos', -t.descontos, 'sub'],
       ['= Receita', t.receita, 'total'],
       ['(−) Taxas de pagamento', -t.taxas, 'sub'],
-      ['(−) CMV (custo do que foi vendido)', -t.cmv, 'sub'],
+      ['(−) Custo dos produtos vendidos', -t.cmv, 'sub'],
       ['(−) Perdas', -t.perdas, 'sub'],
       ['= Margem de contribuição', t.mc, 'total'],
-      ['(−) Despesas', -t.despesas, 'sub'],
+      ['(−) Despesas fixas', -t.fixas, 'sub'],
+      ['(−) Despesas variáveis', -t.variaveis, 'sub'],
       ['= Lucro', t.lucro, 'final']
     ];
     $('#r-dre', corpo).innerHTML = `<table class="tab g-dre"><thead><tr><th scope="col"></th><th scope="col" class="dir">Valor</th><th scope="col" class="dir">% receita</th></tr></thead><tbody>
       ${dre.map(([r, v, c]) => { v = Math.abs(v) < 0.005 ? 0 : v; return `<tr class="${c}"><td>${esc(r)}</td><td class="dir ${v < 0 && c === 'final' ? 'perigo-t' : ''}">${esc(brl(v))}</td><td class="dir mudo">${esc(sobre(v))}</td></tr>`; }).join('')}
-      </tbody></table><p class="nota mt-1">Os descontos já estão fora da receita. ${num(t.vendas_qtd)} vendas, ticket médio de ${esc(brl(t.vendas_qtd ? t.receita / t.vendas_qtd : 0))}.</p>`;
+      </tbody></table><p class="nota mt-1">As despesas entram no lucro pela data de cada uma, pagas ou a pagar, inclusive as criadas em "Gerar fixas do mês". Os descontos já estão fora da receita. ${num(t.vendas_qtd)} vendas, ticket médio de ${esc(brl(t.vendas_qtd ? t.receita / t.vendas_qtd : 0))}.</p>`;
 
     // recebimentos
     const tipos = { dinheiro: 'var(--g3)', pix: 'var(--g1)', cartao: 'var(--g5)', outro: 'var(--g6)' };

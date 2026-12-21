@@ -1,9 +1,10 @@
-/* Estilos das telas de gestão: estoque, compras, fornecedores, produtos, despesas, resultados.
+/* Estilos das telas de gestão: insumos, compras, fornecedores, produtos, despesas, resultados.
    Prefixo g- para não colidir com operacao.css / pdv.css. Só tokens: o tema escuro vem de graça. */
 
 /* ---------------------------------------------------------------- comuns */
 .g-pad{padding:16px 24px 24px}
 .g-por{color:var(--texto-2);font-size:12.5px;margin-left:1px}
+.g-por.bloco{display:block;margin:2px 0 0;font-weight:400}
 .g-volta{margin:-4px 0 14px}
 .g-h3{font-size:15px;font-weight:600;margin-bottom:8px}
 .tab td small.perigo-t{color:var(--perigo)}
@@ -42,7 +43,7 @@
 .g-i-sub{display:flex;align-items:center;justify-content:flex-end;height:44px;font-variant-numeric:tabular-nums}
 .g-i-sub b{font-weight:600}
 .g-i-rem{margin-top:4px}
-.g-compra-lado{position:sticky;top:calc(var(--topo) + 24px)}
+.g-compra-lado{align-self:start;position:sticky;top:calc(var(--topo) + 24px)}
 .g-total-compra{gap:2px}
 .g-total-rot{font-size:14px;font-weight:500;color:var(--texto-2)}
 .g-total-val{white-space:nowrap;font-size:clamp(22px,2.2vw,32px);font-weight:600;letter-spacing:-.015em;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--marca-texto)}
@@ -62,8 +63,8 @@
 .g-grupo .cartao-topo{align-items:center;margin-bottom:8px}
 @media (min-width:640.02px){
   .g-grupo .tab{table-layout:fixed}
-  .g-grupo .tab th:nth-child(1){width:27%}.g-grupo .tab th:nth-child(2){width:10%}.g-grupo .tab th:nth-child(3){width:12%}
-  .g-grupo .tab th:nth-child(4){width:14%}.g-grupo .tab th:nth-child(5){width:12%}.g-grupo .tab th:nth-child(6){width:12%}.g-grupo .tab th:nth-child(7){width:13%}
+  .g-grupo .tab th:nth-child(1){width:40%}.g-grupo .tab th:nth-child(2){width:14%}.g-grupo .tab th:nth-child(3){width:15%}
+  .g-grupo .tab th:nth-child(4){width:16%}.g-grupo .tab th:nth-child(5){width:15%}
 }
 .g-prod-nome{display:inline-flex;align-items:flex-start;gap:10px}
 .g-prod-nome>span{min-width:0}
@@ -83,38 +84,26 @@
 .g-preco-atual small{font-size:13px;color:var(--texto-2)}
 .lista-def dd .selo{vertical-align:middle}
 
-/* ordem no PDV */
-.g-ordem{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.g-ordem li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--borda)}
-.g-ordem li:first-child{border-top:0}
-.g-ordem small{display:block;font-size:12.5px;color:var(--texto-2)}
-.g-ordem-n{width:24px;text-align:right;color:var(--texto-2);font-size:13px;font-variant-numeric:tabular-nums}
-.g-ordem .g-cor{margin-top:0}
+/* melhor preço de lançamento: opções lado a lado */
+.g-margem-campo{display:flex;flex-direction:column;gap:6px;width:150px;flex:none}
+.g-margem-campo label{font-size:14px;font-weight:500}
+.g-margem-campo .entrada{font-weight:600}
+.opcoes-preco{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.opcao-preco{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:var(--raio-cartao);border:1px solid var(--borda);background:var(--cartao);box-shadow:var(--sombra-1);min-width:0}
+.opcao-preco.auto{background:var(--c-banda)}
+.opcao-preco.em-uso{border-color:var(--marca);box-shadow:0 0 0 1px var(--marca)}
+@media (hover:hover){.opcao-preco.em-uso:hover{border-color:var(--marca)}}
+.opcao-rot{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--texto-2)}
+.opcao-valor{font-size:26px;font-weight:600;letter-spacing:-.015em;line-height:1.25;font-variant-numeric:tabular-nums;margin:2px 0 4px}
+.opcao-valor small{font-size:14px;font-weight:500;color:var(--texto-2);margin-left:2px;letter-spacing:0}
+.opcao-det{font-size:14px;color:var(--texto-2)}
+.opcao-det b{color:var(--texto);font-weight:600;font-variant-numeric:tabular-nums}
+.opcao-det b.ok-t{color:var(--sucesso)}.opcao-det b.perigo-t{color:var(--perigo)}
+.opcao-nota{font-size:12.5px;color:var(--texto-2);margin-bottom:8px}
+.opcao-preco .btn{margin-top:auto;white-space:normal}
+.opcao-preco .opcao-uso,.opcao-preco .opcao-uso[aria-disabled=true]{opacity:1;cursor:default;color:var(--marca-texto);border-color:var(--marca);background:var(--marca-suave)}
 
-/* simulador */
-.g-sim{display:grid;grid-template-columns:minmax(260px,5fr) minmax(0,7fr);gap:28px;align-items:start}
-.g-sim-ctrl{background:var(--c-banda);border:1px solid var(--borda);border-radius:12px;padding:18px 20px}
-.g-sim-rot{display:flex;justify-content:space-between;align-items:baseline;font-size:14.5px;font-weight:500;margin-bottom:10px}
-.g-sim-rot b{font-size:22px;font-weight:600;color:var(--marca-texto);font-variant-numeric:tabular-nums}
-.g-range{--p:33%;-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer;margin:0}
-.g-range::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--marca) var(--p),var(--borda) var(--p))}
-.g-range::-moz-range-track{height:6px;border-radius:3px;background:var(--borda)}
-.g-range::-moz-range-progress{height:6px;border-radius:3px;background:var(--marca)}
-.g-range::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--marca);border:3px solid var(--cartao);box-shadow:0 1px 4px #0003;margin-top:-8px}
-.g-range::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--marca);border:3px solid var(--cartao);box-shadow:0 1px 4px #0003}
-.g-range:focus-visible{outline:none}
-.g-range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--foco) 30%,transparent)}
-.g-range-esc{display:flex;justify-content:space-between;font-size:12px;color:var(--texto-2);font-variant-numeric:tabular-nums;margin-top:2px}
-.g-sim-preco{font-size:20px !important;font-weight:600}
-.g-sim-ctrl .com-afixo.tem-suf input{padding-right:52px !important}
-.g-sim-res{display:flex;flex-direction:column;gap:20px;min-width:0}
-.g-sim-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.g-stat{border:1px solid var(--borda);border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;min-width:0}
-.g-stat span{font-size:13.5px;color:var(--texto-2);font-weight:500}
-.g-stat b{font-size:24px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.3}
-.g-stat small{font-size:12.5px;color:var(--texto-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.g-stat.destaque{background:var(--marca-suave);border-color:transparent}
-.g-stat.destaque b{color:var(--marca-texto)}
+/* composição do preço */
 .g-comp-tit{font-size:14px;font-weight:500;color:var(--texto-2);margin-bottom:8px}
 .g-comp-barra{display:flex;height:18px;border-radius:9px;overflow:hidden;background:var(--apoio);gap:2px}
 .g-comp-barra span{flex-grow:0;flex-shrink:1;min-width:3px;transition:flex-basis var(--t-painel) var(--curva)}
@@ -135,7 +124,7 @@
 
 /* ---------------------------------------------------------------- resultados */
 .g-res-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px}
-.g-res-pers{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-4px 0 16px;padding:12px 16px;border:1px solid var(--borda);border-radius:12px;background:var(--cartao)}
+.g-res-pers{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-4px 0 16px;padding:12px 16px;border:1px solid var(--borda);border-radius:var(--raio-cartao);background:var(--cartao)}
 .g-kpis-res{grid-template-columns:repeat(4,minmax(0,1fr))}
 .g-kpis-res .kpi.destaque{grid-column:span 2}
 .g-kpis-res .kpi-val{font-size:26px}
@@ -159,7 +148,6 @@
 
 /* ---------------------------------------------------------------- telas menores */
 @media (max-width:1100px){
-  .g-sim{grid-template-columns:minmax(0,1fr)}
   .g-compra-lado{position:static}
 }
 @media (max-width:979.98px){
@@ -198,10 +186,10 @@
   .g-prod-tit h2{font-size:20px}
   .g-cor.g{width:32px;height:32px;border-radius:10px}
   .g-rend{padding:12px 16px}
-  .g-sim-ctrl{padding:14px 16px}
-  .g-sim-stats{gap:10px}
-  .g-stat{padding:10px 12px}
-  .g-stat b{font-size:19px}
+  .g-margem-campo{width:100%}
+  .opcoes-preco{grid-template-columns:minmax(0,1fr);gap:10px}
+  .opcao-preco{padding:12px}
+  .opcao-valor{font-size:21px}
   .g-res-barra .btn{margin-left:auto}
   .g-kpis-res{grid-template-columns:repeat(2,minmax(0,1fr))}
   .g-kpis-res .kpi.destaque{grid-column:1/-1}

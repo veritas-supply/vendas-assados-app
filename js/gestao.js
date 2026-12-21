@@ -1,4 +1,4 @@
-/* gestao.js · utilitários compartilhados pelas telas de gestão (estoque, compras, fornecedores, produtos, despesas, resultados).
+/* gestao.js · utilitários compartilhados pelas telas de gestão (insumos, compras, fornecedores, produtos, despesas, resultados).
 
    UNIDADES_INSUMO                 → [['kg','Quilo (kg)'], …]   (check do banco: kg, g, un, l, ml, pct, cx)
    TIPOS_MOV                       → { compra: {rotulo, selo}, … } rótulos dos tipos de movimentos_estoque
@@ -17,12 +17,12 @@ export const UNIDADES_INSUMO = [['kg', 'Quilo (kg)'], ['g', 'Grama (g)'], ['un',
 
 export const TIPOS_MOV = {
   compra: { rotulo: 'Compra', selo: 'ok' },
-  producao_consumo: { rotulo: 'Consumo na produção', selo: 'info' },
-  producao_entrada: { rotulo: 'Entrada da produção', selo: 'ok' },
   venda: { rotulo: 'Venda', selo: 'marca' },
-  estorno: { rotulo: 'Estorno', selo: '' },
+  estorno: { rotulo: 'Desfeito', selo: '' },
   perda: { rotulo: 'Perda', selo: 'perigo' },
-  ajuste: { rotulo: 'Ajuste de inventário', selo: 'alerta' }
+  ajuste: { rotulo: 'Correção de saldo', selo: 'alerta' },
+  producao_consumo: { rotulo: 'Produção (antiga)', selo: 'info' },
+  producao_entrada: { rotulo: 'Produção (antiga)', selo: 'info' }
 };
 
 export async function categorias(ctx, tipo) {
@@ -106,3 +106,28 @@ export function brlU(v) {
 
 // casas decimais de exibição para uma unidade de insumo/produto
 export const casasUn = u => (u === 'kg' || u === 'l' ? 3 : 0);
+
+// ------------------------------------------------------------------ preço do produto
+/* margemReal(preco, custo, cfg)  → % do preço que sobra de lucro depois de custo, fixas, impostos e taxa (null sem preço)
+   precoBruto(custo, margem, cfg) → preço exato que dá a margem (sem arredondar; null se o divisor for ≤ 0)
+   opcoesPreco(custo, margem, cfg) → [{ rotulo, valor }] arredondados para cima: final ,90, final ,99 e inteiro (sem repetir) */
+export function margemReal(preco, custo, cfg = {}) {
+  if (!(+preco > 0)) return null;
+  return (+preco - (+custo || 0) - +preco * encargos(cfg).total / 100) / +preco * 100;
+}
+export function precoBruto(custo, margem, cfg = {}) {
+  const div = 1 - (encargos(cfg).total + (+(margem ?? cfg.margem_padrao_pct ?? 20))) / 100;
+  if (!(+custo > 0) || div <= 0) return null;
+  return +custo / div;
+}
+export function opcoesPreco(custo, margem, cfg = {}) {
+  const bruto = precoBruto(custo, margem, cfg);
+  if (bruto === null) return [];
+  const lista = [
+    { rotulo: 'Final ,90', valor: arredondar(bruto, 0.9) },
+    { rotulo: 'Final ,99', valor: arredondar(bruto, 0.99) },
+    { rotulo: 'Valor inteiro', valor: Math.ceil(Math.round(bruto * 100) / 100) }
+  ];
+  const vistos = new Set();
+  return lista.filter(o => (vistos.has(o.valor) ? false : vistos.add(o.valor))).sort((a, b) => a.valor - b.valor);
+}

@@ -1,4 +1,4 @@
-/* Encomendas: lista por retirada (Próximas / Hoje / Todas), resumo "Para produzir", nova/editar (salvar_encomenda),
+/* Encomendas: lista por retirada (Próximas / Hoje / Todas), resumo "Para preparar", nova/editar (salvar_encomenda),
    marcar pronta, entregar (vai para o PDV com a encomenda) e cancelar. */
 import { $, $$, h, esc, ico, brl, qtd, num, hora, data, diaSemana, hojeISO, somarDias, paraNumero, toast, modal, confirmar,
   camposHTML, lerCampos, ligarCampos, abas, vazio, carregando, ocupado } from '../ui.js';
@@ -7,13 +7,15 @@ import { seloEncomenda, linkWhats, formasAtivas, limitesDia } from '../operacao.
 
 export const titulo = 'Encomendas';
 
+const precoP = p => +(p?.preco_atual ?? p?.preco_venda) || 0; // preço que vale (automático ou fixado)
+
 export async function render(el, ctx) {
   let produtos = [], formas = [], encs = [], itens = [];
   let aba = ['proximas', 'hoje', 'todas'].includes(ctx.query.get('aba')) ? ctx.query.get('aba') : 'proximas';
 
   el.innerHTML = `<div class="pg-cab"><p class="pg-sub">Pedidos com data de retirada. O sinal recebido entra no caixa e é descontado na entrega.</p>
       <div class="pg-acoes"><button class="btn" type="button" id="e-nova">${ico('mais', 'p')}Nova encomenda</button></div></div>
-    <div id="e-produzir"></div>
+    <div id="e-preparar"></div>
     <div id="e-abas"></div>
     <div id="e-lista">${carregando('Carregando encomendas…')}</div>`;
   $('#e-nova', el).addEventListener('click', () => editar(null));
@@ -25,13 +27,13 @@ export async function render(el, ctx) {
     try {
       const desde = limitesDia(somarDias(hojeISO(), -60)).ini;
       const [ps, fs, es] = await Promise.all([
-        ctx.q('produtos').select('*').order('ordem').order('nome'),
+        ctx.q('v_produtos').select('*').order('categoria_ordem').order('nome'),
         formasAtivas(ctx),
         ctx.q('encomendas').select('*').gte('retirada_em', desde).order('retirada_em')
       ]);
       produtos = ps; formas = fs; encs = es;
       itens = encs.length ? await ctx.q('itens_encomenda').select('*').in('encomenda_id', encs.map(e => e.id)).order('id') : [];
-      desenharProduzir();
+      desenharPreparar();
       desenharAbas();
     } catch (e) { $('#e-lista', el).innerHTML = `<div class="aviso perigo">${ico('alerta')}<span>${esc(mensagemErro(e))}</span></div>`; }
   }
@@ -58,8 +60,8 @@ export async function render(el, ctx) {
     }, { inicial: aba });
   }
 
-  function desenharProduzir() {
-    const alvo = $('#e-produzir', el);
+  function desenharPreparar() {
+    const alvo = $('#e-preparar', el);
     const hoje = hojeISO(), amanha = somarDias(hoje, 1);
     const abertas = encs.filter(e => e.status === 'aberta' && [hoje, amanha].includes(diaDe(e.retirada_em)));
     if (!abertas.length) { alvo.innerHTML = ''; return; }
@@ -69,12 +71,10 @@ export async function render(el, ctx) {
       if (!ag.has(k)) ag.set(k, { p: prodDe(k), hoje: 0, amanha: 0 });
       ag.get(k)[diaDe(e.retirada_em) === hoje ? 'hoje' : 'amanha'] += +i.quantidade;
     }
-    alvo.innerHTML = `<section class="cartao produzir">
-      <div class="cartao-topo"><div><h2>${ico('chama')} Para produzir</h2><p class="sub">Encomendas abertas para hoje e amanhã (${abertas.length})</p></div>
-        <a class="btn peq sec" href="#/producao">Registrar produção</a></div>
-      <div class="produzir-grade">${[...ag.values()].map(x => `<div class="produzir-item"><b>${esc(x.p.nome)}</b>
-        <span>${x.hoje ? `<span class="produzir-q">${esc(qtd(x.hoje, x.p.unidade_venda))}</span> hoje` : ''}${x.hoje && x.amanha ? ' · ' : ''}${x.amanha ? `<span class="produzir-q">${esc(qtd(x.amanha, x.p.unidade_venda))}</span> amanhã` : ''}</span>
-        ${x.p.controle === 'producao' ? `<small class="${+x.p.estoque_pronto >= x.hoje ? 'ok-t' : 'alerta-t'}">${esc(qtd(x.p.estoque_pronto, x.p.unidade_venda))} pronto agora</small>` : '<small class="mudo">feito na hora</small>'}</div>`).join('')}</div>
+    alvo.innerHTML = `<section class="cartao preparar">
+      <div class="cartao-topo"><div><h2>${ico('chama')} Para preparar</h2><p class="sub">Somando as encomendas abertas de hoje e de amanhã (${abertas.length})</p></div></div>
+      <div class="preparar-grade">${[...ag.values()].map(x => `<div class="preparar-item"><b>${esc(x.p.nome)}</b>
+        <span>${x.hoje ? `<span class="preparar-q">${esc(qtd(x.hoje, x.p.unidade_venda))}</span> hoje` : ''}${x.hoje && x.amanha ? ' · ' : ''}${x.amanha ? `<span class="preparar-q">${esc(qtd(x.amanha, x.p.unidade_venda))}</span> amanhã` : ''}</span></div>`).join('')}</div>
     </section>`;
   }
 
@@ -159,14 +159,14 @@ export async function render(el, ctx) {
     ];
     const v0 = e ? { ...e } : { retirada_em: amanha13, sinal: null };
     let linhas = e ? itensDe(e.id).map(i => ({ produto_id: i.produto_id, quantidade: +i.quantidade, preco_unitario: +i.preco_unitario, observacao: i.observacao || '' }))
-      : [{ produto_id: ativos[0].id, quantidade: 1, preco_unitario: +ativos[0].preco_venda, observacao: '' }];
+      : [{ produto_id: ativos[0].id, quantidade: 1, preco_unitario: precoP(ativos[0]), observacao: '' }];
 
     const form = h('form', { class: 'form-grade enc-form', novalidate: true, autocomplete: 'off', id: 'enc-f' });
     form.innerHTML = camposHTML(campos, v0, 'encf1')
       + `<div class="inteira"><div class="enc-itens-cab"><span class="rotulo">Itens</span><span class="mudo pequeno" id="enc-total"></span></div><div id="enc-linhas" class="enc-linhas"></div>
         <button type="button" class="btn sec peq mt-1" id="enc-add">${ico('mais', 'p')}Adicionar item</button></div>`
       + camposHTML(campos2, v0, 'encf2') + '<div class="aviso perigo inteira" data-erro-geral hidden></div>';
-    const opcoes = ativos.map(p => `<option value="${p.id}">${esc(p.nome)} · ${brl(p.preco_venda)}/${p.unidade_venda}</option>`).join('');
+    const opcoes = ativos.map(p => `<option value="${p.id}">${esc(p.nome)} · ${precoP(p) > 0 ? `${brl(precoP(p))}/${p.unidade_venda}` : 'sem preço'}</option>`).join('');
     const fmt = (n, c) => (n === null || n === undefined || n === '' ? '' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c, useGrouping: false }).format(n));
 
     function desenharLinhas() {
@@ -191,7 +191,7 @@ export async function render(el, ctx) {
     form.addEventListener('input', ev => {
       const c = ev.target.dataset.c; if (!c) return;
       const l = linhas[+ev.target.closest('[data-k]').dataset.k];
-      if (c === 'produto_id') { l.produto_id = +ev.target.value; l.preco_unitario = +prodDe(l.produto_id).preco_venda; desenharLinhas(); return; }
+      if (c === 'produto_id') { l.produto_id = +ev.target.value; l.preco_unitario = precoP(prodDe(l.produto_id)); desenharLinhas(); return; }
       l[c] = c === 'observacao' ? ev.target.value : paraNumero(ev.target.value);
       somar();
     });
@@ -200,7 +200,7 @@ export async function render(el, ctx) {
       if (ev.target.closest('#enc-add')) {
         const ultimo = linhas.at(-1);
         const prox = ativos.find(p => !linhas.some(l => l.produto_id === p.id)) || ativos[0];
-        linhas.push({ produto_id: prox.id, quantidade: 1, preco_unitario: +prox.preco_venda, observacao: '' });
+        linhas.push({ produto_id: prox.id, quantidade: 1, preco_unitario: precoP(prox), observacao: '' });
         void ultimo; desenharLinhas();
         $$('.enc-linha select', form).at(-1)?.focus();
       }

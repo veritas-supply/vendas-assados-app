@@ -1,12 +1,12 @@
 /* Service worker: guarda a casca do app em cache (abre rápido e sem rede).
    A API do Supabase (*.supabase.co) vai SEMPRE pela rede.
    A cada deploy, troque VERSAO: o app mostra "Nova versão disponível" e recarrega ao tocar. */
-const VERSAO = 'va-2026-12-21-4';
+const VERSAO = 'va-2026-12-21-6';
 const CASCA = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/base.css', 'css/pdv.css', 'css/operacao.css', 'css/gestao.css',
   'js/config.js', 'js/sb.js', 'js/ui.js', 'js/graficos.js', 'js/pix.js', 'js/app.js', 'js/operacao.js', 'js/gestao.js',
-  'js/modulos/caixa.js', 'js/modulos/compras.js', 'js/modulos/configuracoes.js', 'js/modulos/despesas.js', 'js/modulos/encomendas.js', 'js/modulos/estoque.js', 'js/modulos/fornecedores.js', 'js/modulos/painel.js', 'js/modulos/producao.js', 'js/modulos/produtos.js', 'js/modulos/resultados.js', 'js/modulos/vendas.js', 'js/modulos/vender.js',
+  'js/modulos/caixa.js', 'js/modulos/compras.js', 'js/modulos/configuracoes.js', 'js/modulos/despesas.js', 'js/modulos/encomendas.js', 'js/modulos/fornecedores.js', 'js/modulos/insumos.js', 'js/modulos/painel.js', 'js/modulos/produtos.js', 'js/modulos/resultados.js', 'js/modulos/vendas.js', 'js/modulos/vender.js',
   'vendor/supabase.js', 'vendor/qrcode.js',
   'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png'
 ];

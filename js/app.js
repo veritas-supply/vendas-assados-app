@@ -32,11 +32,10 @@ export const MENU = [
     { rota: 'vender', rotulo: 'Vender', icone: 'carrinho' },
     { rota: 'vendas', rotulo: 'Vendas do dia', icone: 'recibo' },
     { rota: 'encomendas', rotulo: 'Encomendas', icone: 'agenda' },
-    { rota: 'producao', rotulo: 'Produção', icone: 'chama' },
     { rota: 'caixa', rotulo: 'Caixa', icone: 'caixa' }
   ] },
-  { grupo: 'Estoque e compras', itens: [
-    { rota: 'estoque', rotulo: 'Estoque', icone: 'pacote' },
+  { grupo: 'Compras e insumos', itens: [
+    { rota: 'insumos', rotulo: 'Insumos', icone: 'pacote' },
     { rota: 'compras', rotulo: 'Compras', icone: 'sacola' },
     { rota: 'fornecedores', rotulo: 'Fornecedores', icone: 'caminhao' }
   ] },
@@ -49,6 +48,8 @@ export const MENU = [
     { rota: 'configuracoes', rotulo: 'Configurações', icone: 'engrenagem' }
   ] }
 ];
+// Rotas antigas: #/estoque virou #/insumos; a tela de produção deixou de existir (a venda baixa os insumos).
+const REDIRECIONA = { estoque: 'insumos', producao: 'painel' };
 const ROTULOS = Object.fromEntries(MENU.flatMap(g => g.itens.map(i => [i.rota, i.rotulo])));
 const CELULAR = matchMedia('(max-width: 979.98px)');
 const ehCelular = () => CELULAR.matches;
@@ -236,7 +237,14 @@ async function rotear() {
   let { rota, params, query } = lerHash();
   if (!rota) { history.replaceState(null, '', '#/' + rotaInicial()); rota = rotaInicial(); }
   if (!/^[a-z0-9-]+$/.test(rota)) rota = rotaInicial();
+  if (REDIRECIONA[rota]) {
+    rota = REDIRECIONA[rota];
+    const q = query.toString();
+    history.replaceState(null, '', `#/${[rota, ...params].join('/')}${q ? '?' + q : ''}`);
+  }
   const minha = ++navegacao;
+  // trocou de tela (link dentro de um modal, botão voltar do celular): fecha os modais abertos
+  document.querySelectorAll('dialog[open]').forEach(d => d.dispatchEvent(new Event('cancel', { cancelable: true })));
   try { limpeza?.(); } catch { /* ignora */ }
   limpeza = null;
   Object.assign(ctx, { rota, params, query });

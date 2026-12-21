@@ -8,7 +8,7 @@
 
   /* neutros levemente quentes */
   --superficie:#f8f6f5;--cartao:#fff;--elevada:#fff;--texto:#2a1d1d;--texto-2:#6b5b59;--apoio:#f1ecea;
-  --borda:#e8e0de;--borda-campo:#8f7f7c;--borda-elevada:#e8e0de;
+  --borda:#e8e0de;--borda-campo:#8f7f7c;--borda-elevada:#e8e0de;--borda-hover:#d3c4c1;
 
   --marca:var(--marca-700);--marca-hover:var(--marca-800);--texto-sobre-marca:#fff;--marca-suave:var(--marca-100);--marca-texto:var(--marca-700);
   --foco:var(--marca-500);--realce:var(--marca-300);
@@ -35,7 +35,7 @@
 }
 [data-tema=escuro]{
   --superficie:#141011;--cartao:#1e1718;--elevada:#29201f;--texto:#f5efee;--texto-2:#c4b6b4;--apoio:#2e2423;
-  --borda:#3a2e2d;--borda-campo:#94817e;--borda-elevada:#5a4846;
+  --borda:#3a2e2d;--borda-campo:#94817e;--borda-elevada:#5a4846;--borda-hover:#5c4a48;
 
   --marca:var(--marca-400);--marca-hover:var(--marca-300);--texto-sobre-marca:var(--marca-950);--marca-suave:#3a1b1a;--marca-texto:var(--marca-300);
   --foco:var(--marca-400);--realce:var(--marca-600);

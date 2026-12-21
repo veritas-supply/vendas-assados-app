@@ -1,4 +1,5 @@
-/* Início: KPIs de hoje (painel_hoje), últimos 14 dias, hoje por produto, encomendas de hoje, alertas e atalhos. */
+/* Início: KPIs de hoje (painel_hoje), últimos 14 dias, vendido hoje por produto, encomendas de hoje, alertas e atalhos.
+   A cópia de segurança fica em Configurações › Dados (não aparece aqui). */
 import { $, esc, ico, brl, brlCurto, qtd, num, hora, dataCurta, diaSemana, kpi, vazio, carregando } from '../ui.js';
 import { barras, sparkline } from '../graficos.js';
 import { mensagemErro } from '../sb.js';
@@ -13,11 +14,8 @@ function saudacao() {
 
 export async function render(el, ctx) {
   el.innerHTML = carregando('Carregando o dia…');
-  let p, ctrl = {};
-  try {
-    const [r, ps] = await Promise.all([ctx.rpc('painel_hoje'), ctx.q('produtos').select('id,controle')]);
-    p = r; ps.forEach(x => { ctrl[x.id] = x.controle; });
-  }
+  let p;
+  try { p = await ctx.rpc('painel_hoje'); }
   catch (e) { el.innerHTML = `<div class="aviso perigo">${ico('alerta')}<span>${esc(mensagemErro(e))}</span></div>`; return; }
 
   const dias = p.ultimos_14_dias || [];
@@ -31,10 +29,8 @@ export async function render(el, ctx) {
   if (+p.pix_pendente_qtd > 0) alertas.push({ tipo: 'alerta', icone: 'pix', texto: `<b>${num(p.pix_pendente_qtd)} Pix a confirmar</b> (${brl(p.pix_pendente_valor)}). Confira no banco.`, acao: '<a class="btn peq sec" href="#/vendas?status=pendente">Ver vendas</a>' });
   if ((p.estoque_baixo || []).length) {
     const nomes = p.estoque_baixo.slice(0, 3).map(i => `${esc(i.nome)} (${esc(qtd(i.estoque_atual, i.unidade))})`).join(', ');
-    alertas.push({ tipo: 'perigo', icone: 'pacote', texto: `<b>Estoque baixo:</b> ${nomes}${p.estoque_baixo.length > 3 ? ` e mais ${p.estoque_baixo.length - 3}` : ''}.`, acao: '<a class="btn peq sec" href="#/estoque">Ver estoque</a>' });
+    alertas.push({ tipo: 'perigo', icone: 'pacote', texto: `<b>Insumos acabando:</b> ${nomes}${p.estoque_baixo.length > 3 ? ` e mais ${p.estoque_baixo.length - 3}` : ''}.`, acao: '<a class="btn peq sec" href="#/insumos?filtro=baixo">Ver insumos</a>' });
   }
-  const diasBackup = cfg.ultimo_backup_em ? Math.floor((Date.now() - new Date(cfg.ultimo_backup_em).getTime()) / 864e5) : null;
-  if (diasBackup === null || diasBackup > 7) alertas.push({ tipo: 'info', icone: 'banco', texto: diasBackup === null ? '<b>Nenhuma cópia dos dados feita ainda.</b> Exporte uma cópia de segurança.' : `<b>Última cópia dos dados há ${diasBackup} dias.</b> Faça uma nova cópia de segurança.`, acao: '<a class="btn peq sec" href="#/configuracoes?aba=dados">Exportar</a>' });
   if (!pixConfigurado(cfg)) alertas.push({ tipo: 'info', icone: 'qr', texto: '<b>Pix sem chave cadastrada.</b> Cadastre para gerar o QR Code nas vendas.', acao: '<a class="btn peq sec" href="#/configuracoes?aba=pix">Configurar</a>' });
 
   const encs = p.encomendas_hoje || [];
@@ -47,7 +43,7 @@ export async function render(el, ctx) {
     </div>
     <div class="atalhos">
       <a class="atalho principal" href="#/vender"><span class="atalho-ic">${ico('carrinho', 'g')}</span><span><b>Vender</b><small>Abrir o caixa de vendas</small></span></a>
-      <a class="atalho" href="#/producao"><span class="atalho-ic">${ico('chama', 'g')}</span><span><b>Produção</b><small>Registrar fornada</small></span></a>
+      <a class="atalho" href="#/compras/nova"><span class="atalho-ic">${ico('sacola', 'g')}</span><span><b>Nova compra</b><small>Entrada de insumos</small></span></a>
       ${p.caixa_aberto
         ? `<a class="atalho" href="#/caixa"><span class="atalho-ic">${ico('caixa', 'g')}</span><span><b>Caixa</b><small>Aberto · ver resumo</small></span></a>`
         : `<button class="atalho" type="button" data-abrir-caixa><span class="atalho-ic">${ico('caixa', 'g')}</span><span><b>Abrir caixa</b><small>Informar o troco inicial</small></span></button>`}
@@ -59,7 +55,7 @@ export async function render(el, ctx) {
         sub: media ? `média ${brlCurto(media)}/dia` : 'últimos 14 dias' })}
       ${kpi({ rotulo: 'Vendas', valor: num(p.vendas_qtd), sub: 'hoje', href: '#/vendas' })}
       ${kpi({ rotulo: 'Ticket médio', valor: brl(p.ticket_medio), sub: 'por venda' })}
-      ${kpi({ rotulo: 'Lucro bruto', valor: brl(p.lucro_bruto), sub: +p.vendas_total ? `${num(p.lucro_bruto / p.vendas_total * 100, 0)}% das vendas · antes das despesas` : 'antes das despesas' })}
+      ${kpi({ rotulo: 'Lucro bruto', valor: brl(p.lucro_bruto), sub: +p.vendas_total ? `${num(p.lucro_bruto / p.vendas_total * 100, 0)}% das vendas` : 'antes das despesas' })}
       ${kpi({ rotulo: 'Pix a confirmar', valor: brl(p.pix_pendente_valor), sub: +p.pix_pendente_qtd ? `${num(p.pix_pendente_qtd)} venda${+p.pix_pendente_qtd > 1 ? 's' : ''}` : 'tudo confirmado', href: '#/vendas?status=pendente' })}
     </div>
     <div class="grade">
@@ -77,8 +73,8 @@ export async function render(el, ctx) {
           : vazio('Nenhuma encomenda para retirar hoje.', { icone: 'agenda', acao: '<a class="btn sec peq" href="#/encomendas?nova=1">Nova encomenda</a>' })}
       </section>
       <section class="cartao c12 justo">
-        <div class="cartao-topo"><div><h2>Hoje por produto</h2><p class="sub">Produzido, vendido e o que ainda está pronto</p></div>
-          <a class="btn peq sec" href="#/producao">${ico('chama', 'p')}Registrar produção</a></div>
+        <div class="cartao-topo"><div><h2>Vendido hoje por produto</h2><p class="sub">Quantidade e valor de cada produto vendido hoje</p></div>
+          <a class="link" href="#/vendas">Vendas do dia ${ico('direita', 'p')}</a></div>
         <div id="t-prod"></div>
       </section>
     </div>`;
@@ -93,21 +89,19 @@ export async function render(el, ctx) {
     });
   } else $('#g14', el).innerHTML = vazio('Sem vendas nos últimos dias.', { icone: 'grafico' });
 
-  // hoje por produto
+  // vendido hoje por produto
   const tp = $('#t-prod', el);
-  if (!prods.length) tp.innerHTML = vazio('Nenhum produto assado cadastrado.', { icone: 'chama' });
+  if (!prods.length) tp.innerHTML = vazio('Nenhuma venda hoje ainda.', { icone: 'carrinho', acao: '<a class="btn sec peq" href="#/vender">Vender</a>' });
   else {
-    tp.innerHTML = `<div class="tabela-wrap"><table class="tab responsiva"><thead><tr><th>Produto</th><th class="dir">Produzido</th><th class="dir">Vendido</th><th class="dir">Pronto agora</th><th class="so-computador">Saída</th></tr></thead><tbody>
+    const totalValor = prods.reduce((a, x) => a + +x.valor, 0) || 1;
+    tp.innerHTML = `<div class="tabela-wrap"><table class="tab responsiva"><thead><tr><th>Produto</th><th class="dir">Quantidade</th><th class="dir">Valor</th><th class="so-computador">Parte do dia</th></tr></thead><tbody>
       ${prods.map(x => {
-        const base = ctrl[x.produto_id] === 'venda' ? Math.max(+x.vendido, 0.0001) : Math.max(+x.produzido, +x.vendido + Math.max(+x.estoque_pronto, 0), 0.0001);
-        const pv = Math.min(100, +x.vendido / base * 100);
-        const est = +x.estoque_pronto;
+        const pv = +x.valor / totalValor * 100;
         return `<tr><td class="principal" data-rotulo="Produto">${esc(x.nome)}</td>
-          <td class="dir" data-rotulo="Produzido">${esc(qtd(x.produzido, x.unidade))}</td>
-          <td class="dir" data-rotulo="Vendido">${esc(qtd(x.vendido, x.unidade))}</td>
-          ${ctrl[x.produto_id] === 'venda' ? '<td class="dir mudo" data-rotulo="Pronto agora">feito na hora</td>' : `<td class="dir ${est <= 0 ? 'perigo-t forte' : ''}" data-rotulo="Pronto agora">${esc(qtd(est, x.unidade))}</td>`}
-          <td class="so-computador" data-rotulo="Saída"><span class="barrinha" title="${num(pv, 0)}% vendido"><i style="width:${pv.toFixed(1)}%"></i></span></td></tr>`;
-      }).join('')}</tbody></table></div>`;
+          <td class="dir" data-rotulo="Quantidade">${esc(qtd(x.vendido, x.unidade))}</td>
+          <td class="dir forte" data-rotulo="Valor">${esc(brl(x.valor))}</td>
+          <td class="so-computador" data-rotulo="Parte do dia"><span class="linha nowrap"><span class="barrinha cresce" title="${num(pv, 0)}% do valor vendido"><i style="width:${pv.toFixed(1)}%"></i></span><span class="mudo pequeno num">${num(pv, 0)}%</span></span></td></tr>`;
+      }).join('')}</tbody><tfoot><tr><td data-rotulo="">Total</td><td></td><td class="dir" data-rotulo="Valor">${esc(brl(prods.reduce((a, x) => a + +x.valor, 0)))}</td><td class="so-computador"></td></tr></tfoot></table></div>`;
   }
 
   el.onclick = async e => {

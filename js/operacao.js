@@ -1,4 +1,4 @@
-/* operacao.js · peças compartilhadas pelas telas de operação (painel, vender, vendas, encomendas, produção, caixa).
+/* operacao.js · peças compartilhadas pelas telas de operação (painel, vender, vendas, encomendas, caixa).
 
    teclado({ titulo, sub, modo: 'kg'|'un'|'brl', inicial, preco, confirmar }) → Promise<number|null>
      Teclado numérico em modal (vírgula decimal). modo 'kg' com `preco` mostra a troca Peso ⇄ Valor (R$):

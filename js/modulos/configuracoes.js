@@ -2,6 +2,7 @@
 import { $, $$, h, esc, ico, selo, brl, pct, num, dataHora, toast, confirmar, formulario, tabela, abas, vazio, carregando,
   camposHTML, lerCampos, ligarCampos, ocupado, baixar, paraCSV, hojeISO, debounce } from '../ui.js';
 import { brcode, qrSvg } from '../pix.js';
+import { DOMINIO_USUARIO } from '../config.js';
 
 export const titulo = 'Configurações';
 
@@ -19,6 +20,26 @@ const ABAS = [
 const TABELAS = ['configuracoes', 'categorias', 'fornecedores', 'insumos', 'precos_fornecedor', 'produtos', 'ficha_tecnica',
   'compras', 'itens_compra', 'producoes', 'movimentos_estoque', 'formas_pagamento', 'caixas', 'movimentos_caixa',
   'encomendas', 'itens_encomenda', 'vendas', 'itens_venda', 'pagamentos', 'despesas'];
+
+// Planilhas oferecidas uma a uma (nome amigável e o que tem dentro)
+const PLANILHAS = {
+  vendas: ['Vendas', 'Uma linha por venda: total, desconto, custo e situação'],
+  itens_venda: ['Itens vendidos', 'Os produtos de cada venda'],
+  pagamentos: ['Pagamentos', 'Como cada venda foi paga'],
+  despesas: ['Despesas', 'Fixas e variáveis'],
+  compras: ['Compras', 'Uma linha por compra'],
+  itens_compra: ['Itens comprados', 'Os insumos de cada compra'],
+  insumos: ['Insumos', 'Saldo e custo médio'],
+  movimentos_estoque: ['Entradas e saídas dos insumos', 'Compras, vendas, perdas e correções'],
+  produtos: ['Produtos', 'Cadastro e preços'],
+  ficha_tecnica: ['Fichas técnicas', 'O que vai em cada produto'],
+  fornecedores: ['Fornecedores', 'Contatos'],
+  precos_fornecedor: ['Preços dos fornecedores', 'Último preço de cada insumo'],
+  encomendas: ['Encomendas', 'Clientes, retirada e sinal'],
+  itens_encomenda: ['Itens das encomendas', 'Os produtos de cada encomenda'],
+  caixas: ['Caixas', 'Aberturas e fechamentos'],
+  movimentos_caixa: ['Sangrias e suprimentos', 'Retiradas e reforços do caixa']
+};
 
 const TIPOS_FORMA = [['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['cartao', 'Cartão'], ['outro', 'Outro']];
 const TIPOS_CATEGORIA = [['produto', 'De produto'], ['insumo', 'De insumo'], ['despesa', 'De despesa']];
@@ -126,12 +147,12 @@ function precificacao(area, ctx) {
     { nome: 'margem_padrao_pct', rotulo: 'Margem de lucro padrão', tipo: 'number', sufixo: '%', casas: 2, min: 0, max: 100, ajuda: 'Pode ser trocada em cada produto.' },
     { nome: 'arredondamento', rotulo: 'Arredondar o preço sugerido', tipo: 'select', largura: 'inteira', obrigatorio: true,
       opcoes: [[0, 'Não arredondar'], [0.5, 'Para ,50 acima'], [0.9, 'Para ,90 acima (ex.: 46,83 → 46,90)'], [0.99, 'Para ,99 acima (ex.: 46,83 → 46,99)']],
-      ajuda: 'O preço sobe até o próximo final escolhido; nunca desce.' }
+      ajuda: 'Vale para o preço automático dos produtos. O preço sobe até o próximo final escolhido; nunca desce.' }
   ];
   if (![0, 0.5, 0.9, 0.99].includes(+ctx.config.arredondamento)) campos[4].opcoes.push([+ctx.config.arredondamento, `Para ,${String(Math.round(+ctx.config.arredondamento * 100)).padStart(2, '0')} acima`]);
   const { form } = cartaoForm($('#pr-form', area), ctx, {
     tituloCartao: 'Precificação',
-    sub: 'Base para o preço sugerido de cada produto e para o simulador.',
+    sub: 'Base do preço automático de cada produto (Produtos e preços). Mudou aqui, os preços automáticos acompanham.',
     campos: campos.map(c => (c.tipo === 'select' ? { ...c, padrao: 0.9 } : c)),
     depois: () => explicar()
   });
@@ -145,13 +166,13 @@ function precificacao(area, ctx) {
     let preco = divisor > 0 ? custo / divisor : null;
     const arr = +v.arredondamento || 0;
     if (preco !== null && arr > 0) { const b = Math.floor(preco); preco = b + arr >= preco - 1e-9 ? b + arr : b + 1 + arr; }
-    expl.innerHTML = `<div class="cartao-topo"><div><h2>Como o preço é calculado</h2><p class="sub">Markup divisor: o preço cobre custo, despesas, impostos, taxas e ainda deixa a margem.</p></div></div>
-      <div class="aviso info mb-2"><span><b>Preço sugerido = custo ÷ (1 − (fixas + impostos + taxa + margem) ÷ 100)</b></span></div>
+    expl.innerHTML = `<div class="cartao-topo"><div><h2>Como o preço é calculado</h2><p class="sub">O preço cobre o custo da ficha técnica, as despesas, os impostos e as taxas, e ainda deixa a margem.</p></div></div>
+      <div class="aviso info mb-2"><span><b>Preço = custo ÷ (1 − (fixas + impostos + taxa + margem) ÷ 100)</b></span></div>
       <dl class="lista-def">
         <dt>Soma dos percentuais</dt><dd>${pct(soma, 2)}</dd>
         <dt>Divisor</dt><dd>${divisor > 0 ? num(divisor, 4) : '—'}</dd>
         <dt>Exemplo: custo de um frango</dt><dd>${brl(custo)}</dd>
-        <dt>Preço sugerido</dt><dd class="marca-t">${preco !== null ? brl(preco) : '—'}</dd>
+        <dt>Preço automático</dt><dd class="marca-t">${preco !== null ? brl(preco) : '—'}</dd>
         <dt>Markup equivalente sobre o custo</dt><dd>${preco !== null ? num(preco / custo, 2).replace(/$/, '×') : '—'}</dd>
         <dt>Lucro por unidade</dt><dd class="ok-t">${preco !== null ? brl(preco * (+v.margem_padrao_pct || 0) / 100) : '—'}</dd>
       </dl>
@@ -227,14 +248,14 @@ function formas(area, ctx) {
       { nome: 'nome', rotulo: 'Nome', obrigatorio: true, maxlength: 40, placeholder: 'Ex.: Crédito' },
       { nome: 'tipo', rotulo: 'Tipo', tipo: 'select', obrigatorio: true, opcoes: TIPOS_FORMA, ajuda: 'Pix gera QR Code; Dinheiro calcula o troco.' },
       { nome: 'taxa_pct', rotulo: 'Taxa', tipo: 'number', sufixo: '%', casas: 2, min: 0, max: 100, padrao: 0 },
-      { nome: 'ordem', rotulo: 'Ordem na tela de venda', tipo: 'number', casas: 0, min: 0 },
+      { nome: 'ordem', rotulo: 'Posição no pagamento', tipo: 'number', casas: 0, min: 0, ajuda: 'As formas aparecem da menor para a maior posição.' },
       { nome: 'ativo', rotulo: 'Ativa (aparece na venda)', tipo: 'checkbox', largura: 'inteira' }
     ],
     colunas: [
       { titulo: 'Nome', campo: 'nome', principal: true, classe: 'forte' },
       { titulo: 'Tipo', render: l => selo(TIPOS_FORMA.find(t => t[0] === l.tipo)?.[1] || l.tipo, l.tipo === 'pix' ? 'marca' : 'info') },
       { titulo: 'Taxa', alinhar: 'dir', render: l => esc(pct(l.taxa_pct || 0, 2)) },
-      { titulo: 'Ordem', campo: 'ordem', alinhar: 'dir' },
+      { titulo: 'Posição', campo: 'ordem', alinhar: 'dir' },
       { titulo: 'Situação', render: seloAtivo }
     ]
   });
@@ -251,7 +272,7 @@ function categorias(area, ctx) {
     lista = crud(area, ctx, {
       tabelaNome: 'categorias',
       tituloCartao: 'Categorias',
-      sub: 'Organizam os produtos na tela de venda, os insumos no estoque e as despesas nos resultados.',
+      sub: 'Organizam os produtos na tela de venda, os insumos e as despesas.',
       novoTexto: 'Nova categoria',
       vazioMsg: 'Nenhuma categoria deste tipo.',
       filtro: q => q.eq('tipo', tipo),
@@ -259,12 +280,12 @@ function categorias(area, ctx) {
       antesDoTopo: filtroHTML,
       campos: () => [
         { nome: 'nome', rotulo: 'Nome', obrigatorio: true, maxlength: 40, largura: 'inteira', placeholder: tipo === 'produto' ? 'Ex.: Acompanhamentos' : tipo === 'insumo' ? 'Ex.: Temperos' : 'Ex.: Energia' },
-        { nome: 'ordem', rotulo: 'Ordem', tipo: 'number', casas: 0, min: 0 },
+        { nome: 'ordem', rotulo: 'Posição na lista', tipo: 'number', casas: 0, min: 0, ajuda: tipo === 'produto' ? 'Na tela de venda, as categorias aparecem da menor para a maior posição.' : 'As categorias aparecem da menor para a maior posição.' },
         { nome: 'ativo', rotulo: 'Ativa', tipo: 'checkbox' }
       ],
       colunas: [
         { titulo: 'Nome', campo: 'nome', principal: true, classe: 'forte' },
-        { titulo: 'Ordem', campo: 'ordem', alinhar: 'dir' },
+        { titulo: 'Posição', campo: 'ordem', alinhar: 'dir' },
         { titulo: 'Situação', render: seloAtivo }
       ]
     });
@@ -292,13 +313,13 @@ const nomeArquivo = (ctx, sufixo) => `${(ctx.config.nome_negocio || 'assados').n
 function dados(area, ctx) {
   const ultimo = ctx.config.ultimo_backup_em;
   const dias = ultimo ? Math.floor((Date.now() - new Date(ultimo)) / 864e5) : null;
-  const aviso = !ultimo ? `<div class="aviso alerta mb-2">${ico('alerta')}<span>Você ainda não exportou os dados. O plano gratuito do Supabase não tem backup restaurável: guarde uma cópia.</span></div>`
-    : dias > 7 ? `<div class="aviso alerta mb-2">${ico('alerta')}<span>O último backup foi há ${dias} dias. Exporte de novo.</span></div>`
-    : `<div class="aviso ok mb-2">${ico('okCirculo')}<span>Último backup em <b>${esc(dataHora(ultimo))}</b>.</span></div>`;
+  const aviso = !ultimo ? `<div class="aviso alerta mb-2">${ico('alerta')}<span>Nenhuma cópia feita ainda. O plano gratuito do Supabase não guarda cópias que dê para restaurar: baixe uma de vez em quando (o ideal é toda semana).</span></div>`
+    : dias > 7 ? `<div class="aviso alerta mb-2">${ico('alerta')}<span>Última cópia em <b>${esc(dataHora(ultimo))}</b>, há ${dias} dias. Vale baixar uma nova.</span></div>`
+    : `<div class="aviso ok mb-2">${ico('okCirculo')}<span>Última cópia em <b>${esc(dataHora(ultimo))}</b>.</span></div>`;
   area.innerHTML = `<div class="grade">
-    <section class="cartao c5"><div class="cartao-topo"><div><h2>Backup completo</h2><p class="sub">Um arquivo JSON com todas as tabelas. Guarde no Google Drive ou no computador.</p></div></div>
-      ${aviso}<button class="btn" type="button" id="bt-json">${ico('baixar', 'p')}Exportar tudo (JSON)</button></section>
-    <section class="cartao c7 justo"><div class="cartao-topo"><div><h2>Planilhas (CSV)</h2><p class="sub">Uma tabela por vez, para abrir no Excel ou no Google Planilhas.</p></div></div>
+    <section class="cartao c5"><div class="cartao-topo"><div><h2>Cópia de segurança</h2><p class="sub">Um arquivo com todos os seus dados. Guarde no Google Drive ou no computador.</p></div></div>
+      ${aviso}<button class="btn" type="button" id="bt-json">${ico('baixar', 'p')}Baixar cópia de segurança</button></section>
+    <section class="cartao c7 justo"><div class="cartao-topo"><div><h2>Planilhas (CSV)</h2><p class="sub">Uma de cada vez, para abrir no Excel ou no Google Planilhas.</p></div></div>
       <div id="lista-csv"></div></section></div>`;
   $('#bt-json', area).addEventListener('click', e => ocupado(e.currentTarget, async () => {
     try {
@@ -306,13 +327,13 @@ function dados(area, ctx) {
       for (const t of TABELAS) saida.tabelas[t] = await lerTudo(ctx, t);
       baixar(nomeArquivo(ctx, `backup-${hojeISO()}.json`), JSON.stringify(saida, null, 2), 'application/json');
       await salvarConfig(ctx, { ultimo_backup_em: new Date().toISOString() });
-      toast('Backup baixado.');
+      toast('Cópia de segurança baixada.');
       dados(area, ctx);
     } catch (err) { toast(err.message, 'erro'); }
   }));
-  const linhas = TABELAS.map(t => ({ t }));
+  const linhas = Object.entries(PLANILHAS).map(([t, r]) => ({ t, r }));
   const t = tabela([
-    { titulo: 'Tabela', principal: true, render: l => `<span class="forte">${esc(l.t)}</span>` },
+    { titulo: 'Dados', principal: true, render: l => `<span class="forte">${esc(l.r[0])}</span><small>${esc(l.r[1])}</small>` },
     { titulo: '', alinhar: 'dir', classe: 'acoes', render: l => `<button class="btn sec peq" type="button" data-csv="${l.t}">${ico('baixar', 'p')}CSV</button>` }
   ], linhas);
   $('#lista-csv', area).append(t);
@@ -320,7 +341,7 @@ function dados(area, ctx) {
     try {
       const nome = b.dataset.csv;
       const rows = await lerTudo(ctx, nome);
-      if (!rows.length) return toast(`A tabela ${nome} está vazia.`, 'info');
+      if (!rows.length) return toast(`Nada para exportar em "${PLANILHAS[nome][0]}".`, 'info');
       baixar(nomeArquivo(ctx, `${nome}-${hojeISO()}.csv`), paraCSV(rows), 'text/csv');
     } catch (err) { toast(err.message, 'erro'); }
   })));
@@ -336,12 +357,11 @@ function conta(area, ctx) {
           <button type="button" data-tema="claro" aria-pressed="${t === 'claro'}">${ico('sol', 'p')} Claro</button>
           <button type="button" data-tema="escuro" aria-pressed="${t === 'escuro'}">${ico('lua', 'p')} Escuro</button>
         </div></section>
-      <section class="cartao c6"><div class="cartao-topo"><div><h2>Sessão</h2><p class="sub">Conectado como <b>${esc(ctx.usuario?.email || '')}</b>.</p></div></div>
+      <section class="cartao c6"><div class="cartao-topo"><div><h2>Sessão</h2><p class="sub">Conectado como <b>${esc((ctx.usuario?.email || '').replace('@' + DOMINIO_USUARIO, ''))}</b>.</p></div></div>
         ${ctx.demo ? `<div class="aviso info mb-2">${ico('info')}<span>Modo demonstração: os dados ficam só neste navegador.</span></div>` : ''}
         <div class="grupo-btn"><button class="btn sec" type="button" id="bt-sair">${ico('sair', 'p')}Sair</button>
         ${ctx.demo ? '<button class="btn fantasma" type="button" id="bt-sair-demo">Desligar o modo demonstração</button>' : ''}</div></section></div>`;
     $$('[data-tema]', area).forEach(b => {
-      b.style.display = 'inline-flex'; b.style.alignItems = 'center'; b.style.gap = '6px';
       b.addEventListener('click', () => { if (ctx.tema() !== b.dataset.tema) ctx.alternarTema(); desenhar(); });
     });
     $('#bt-sair', area).addEventListener('click', async () => { if (await confirmar('Sair deste aparelho?', { sim: 'Sair' })) ctx.sair(); });

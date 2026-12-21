@@ -1,7 +1,7 @@
 {
   "name": "Vendas de Assados",
   "short_name": "Assados",
-  "description": "Vendas, estoque, produção e resultados de um assador de carnes.",
+  "description": "Vendas, insumos, preços e resultados de um assador de carnes.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

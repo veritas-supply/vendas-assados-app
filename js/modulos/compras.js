@@ -1,9 +1,11 @@
-/* Compras: lista do mês, nova compra (itens dinâmicos com o preço do fornecedor), alerta de alta de custo,
-   detalhe e exclusão (desfaz o estoque). Rotas: #/compras · #/compras/nova[?fornecedor=ID] */
+/* Compras: lista do mês, nova compra (itens dinâmicos com os insumos cadastrados e o preço do fornecedor),
+   cadastro rápido de insumo dentro da compra, alerta de alta de custo, detalhe e exclusão (desfaz o estoque).
+   Rotas: #/compras · #/compras/nova[?fornecedor=ID][&insumo=ID] */
 import { $, $$, h, esc, ico, selo, brl, qtd, pct, data, hojeISO, paraNumero, toast, modal, confirmar, tabela,
   carregando, kpi, ocupado } from '../ui.js';
 import { mensagemErro } from '../sb.js';
-import { seletorMes, inicioMes, fimMes, nomeMes, erroHTML, brlU, casasUn } from '../gestao.js';
+import { seletorMes, inicioMes, fimMes, nomeMes, erroHTML, brlU } from '../gestao.js';
+import { formInsumo } from './insumos.js';
 
 export const titulo = 'Compras';
 
@@ -13,7 +15,7 @@ export async function render(el, ctx) {
   el.classList.add('g-tela');
   if (ctx.params[0] === 'nova') return novaCompra(el, ctx);
   ctx.titulo('Compras');
-  el.innerHTML = `<div class="pg-cab"><p class="pg-sub">Tudo o que entrou de mercadoria. Cada compra atualiza o saldo e o custo médio dos insumos.</p>
+  el.innerHTML = `<div class="pg-cab"><p class="pg-sub">Cada compra dá entrada no estoque dos insumos e atualiza o custo médio deles.</p>
       <div class="pg-acoes"><span id="c-mes"></span><a class="btn" href="#/compras/nova">${ico('mais', 'p')}Nova compra</a></div></div>
     <div class="kpis" id="c-kpis"></div>
     <section class="cartao justo"><div class="cartao-topo"><div><h2 id="c-tit">Compras</h2><p class="sub">Clique numa compra para ver os itens.</p></div></div>
@@ -62,10 +64,10 @@ export function detalheCompra(ctx, id, aoMudar) {
     acoes: [
       { rotulo: 'Excluir compra', tipo: 'perigo', aoClicar: async () => {
         if (!compra) return false;
-        const ok = await confirmar(`Excluir a compra nº ${id} de ${brl(compra.total)}? O estoque dos itens volta ao que era antes (o custo médio não é recalculado).`, { titulo: 'Excluir compra', perigo: true, sim: 'Excluir' });
+        const ok = await confirmar(`Excluir a compra nº ${id} de ${brl(compra.total)}? As quantidades saem do estoque dos insumos (o custo médio não é recalculado).`, { titulo: 'Excluir compra', perigo: true, sim: 'Excluir' });
         if (!ok) return false;
         await ctx.rpc('excluir_compra', { p_id: id });
-        toast('Compra excluída e estoque desfeito.');
+        toast('Compra excluída e estoque corrigido.');
         aoMudar?.();
       } },
       { rotulo: 'Fechar', valor: null }
@@ -109,11 +111,15 @@ async function novaCompra(el, ctx) {
   } catch (e) { el.innerHTML = erroHTML(e); return; }
 
   const fornInicial = Number(ctx.query.get('fornecedor')) || null;
+  const insInicial = Number(ctx.query.get('insumo')) || null;
   const insPorId = new Map(insumos.map(i => [i.id, i]));
-  const grupos = {};
-  insumos.forEach(i => { (grupos[i.categoria_nome || 'Sem categoria'] ??= []).push(i); });
-  const opcoesInsumo = '<option value="">Escolha o insumo…</option>' + Object.entries(grupos).sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
-    .map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(i => `<option value="${i.id}">${esc(i.nome)} (${esc(i.unidade)})</option>`).join('')}</optgroup>`).join('');
+  const opcoesInsumo = () => {
+    const grupos = {};
+    insumos.forEach(i => { (grupos[i.categoria_nome || 'Sem categoria'] ??= []).push(i); });
+    return '<option value="">Escolha o insumo…</option>' + Object.entries(grupos).sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
+      .map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(i => `<option value="${i.id}">${esc(i.nome)} (${esc(i.unidade)})</option>`).join('')}</optgroup>`).join('')
+      + '<option value="novo">+ Cadastrar novo insumo…</option>';
+  };
 
   el.innerHTML = `<a class="link g-volta" href="#/compras">${ico('esquerda', 'p')}Compras</a>
     <form class="grade g-compra" novalidate autocomplete="off">
@@ -130,8 +136,8 @@ async function novaCompra(el, ctx) {
           </div>
         </section>
         <section class="cartao">
-          <div class="cartao-topo"><div><h2>Itens</h2><p class="sub">Quantidade na unidade do insumo e preço por unidade.</p></div>
-            <div class="cartao-acoes"><a class="link" href="#/estoque?aba=insumos">${ico('mais', 'p')}Cadastrar insumo</a></div></div>
+          <div class="cartao-topo"><div><h2>Itens</h2><p class="sub">Escolha os insumos cadastrados. Quantidade na unidade do insumo e preço por unidade.</p></div>
+            <div class="cartao-acoes"><button class="btn fantasma peq" type="button" id="nc-novo-ins">${ico('mais', 'p')}Cadastrar insumo</button></div></div>
           <div class="g-itens-cab" aria-hidden="true"><span>Insumo</span><span>Quantidade</span><span>Preço unit.</span><span>Subtotal</span><span></span></div>
           <div class="g-itens" id="nc-itens"></div>
           <button type="button" class="btn sec mt-2" id="nc-add">${ico('mais', 'p')}Adicionar item</button>
@@ -149,7 +155,7 @@ async function novaCompra(el, ctx) {
       </aside>
     </form>`;
   if (!insumos.length) {
-    $('#nc-itens', el).innerHTML = `<div class="aviso alerta">${ico('alerta')}<span>Nenhum insumo ativo. <a class="link" href="#/estoque?aba=insumos">Cadastre os insumos</a> antes de lançar a compra.</span></div>`;
+    $('#nc-itens', el).insertAdjacentHTML('beforebegin', `<div class="aviso info mb-2" id="nc-sem-ins">${ico('info')}<span>Nenhum insumo cadastrado ainda. Use <b>Cadastrar insumo</b> (ou escolha "+ Cadastrar novo insumo" na lista) para criar o primeiro.</span></div>`);
   }
 
   const form = $('form', el), elItens = $('#nc-itens', el);
@@ -159,14 +165,17 @@ async function novaCompra(el, ctx) {
 
   function linhaItem() {
     const lin = h('div', { class: 'g-item' });
-    lin.innerHTML = `<div class="campo g-i-ins"><label class="so-celular">Insumo</label><select class="entrada" data-ins aria-label="Insumo">${opcoesInsumo}</select><span class="ajuda" data-dica></span></div>
+    lin.innerHTML = `<div class="campo g-i-ins"><label class="so-celular">Insumo</label><select class="entrada" data-ins aria-label="Insumo">${opcoesInsumo()}</select><span class="ajuda" data-dica></span></div>
       <div class="campo g-i-qtd"><label class="so-celular">Quantidade</label><div class="com-afixo tem-suf"><input class="entrada num" inputmode="decimal" data-qtd aria-label="Quantidade" placeholder="0"><span class="afixo suf" data-un>un</span></div></div>
       <div class="campo g-i-preco"><label class="so-celular">Preço unit.</label><div class="com-afixo tem-pre"><span class="afixo pre">R$</span><input class="entrada num" inputmode="decimal" data-preco aria-label="Preço por unidade" placeholder="0,00"></div></div>
       <div class="g-i-sub"><span class="so-celular">Subtotal</span><b data-sub>${brl(0)}</b></div>
       <button type="button" class="btn fantasma perigo btn-ic peq g-i-rem" data-rem aria-label="Remover item" title="Remover item">${ico('lixo', 'p')}</button>`;
     lin._precoManual = false;
     const sel = $('[data-ins]', lin), iq = $('[data-qtd]', lin), ip = $('[data-preco]', lin);
-    sel.addEventListener('change', () => { lin._precoManual = false; preencherPreco(lin); recalc(); });
+    sel.addEventListener('change', async () => {
+      if (sel.value === 'novo') { sel.value = ''; await cadastrarInsumo(sel); }
+      lin._precoManual = false; preencherPreco(lin); recalc();
+    });
     ip.addEventListener('input', () => { lin._precoManual = true; recalc(); });
     iq.addEventListener('input', recalc);
     iq.addEventListener('blur', () => { const n = paraNumero(iq.value); if (n !== null) iq.value = fmt(n, 0); });
@@ -205,9 +214,33 @@ async function novaCompra(el, ctx) {
     $('#nc-resumo', el).textContent = n ? `${n} ${n === 1 ? 'item' : 'itens'}` : 'Nenhum item';
   }
 
+  // cadastro rápido: cria o insumo e já escolhe na linha
+  async function cadastrarInsumo(sel) {
+    const novo = await formInsumo(ctx, null, { comSaldoInicial: false });
+    if (!novo) return;
+    const ins = { id: novo.id, nome: novo.nome, unidade: novo.unidade, custo_medio: 0, estoque_atual: 0, categoria_nome: null, fornecedor_id: novo.fornecedor_id, ativo: true };
+    insumos.push(ins); insumos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    insPorId.set(ins.id, ins);
+    $$('[data-ins]', elItens).forEach(s => { const v = s.value; s.innerHTML = opcoesInsumo(); s.value = v; });
+    const aviso = $('#nc-sem-ins', el); if (aviso) aviso.hidden = true;
+    if (!sel) { const l = linhaItem(); elItens.append(l); sel = $('[data-ins]', l); }
+    sel.value = String(ins.id);
+    const lin = sel.closest('.g-item');
+    lin._precoManual = false; preencherPreco(lin); recalc();
+    $('[data-qtd]', lin).focus();
+  }
+  $('#nc-novo-ins', el).addEventListener('click', () => {
+    const vazia = $$('[data-ins]', elItens).find(s => !s.value);
+    cadastrarInsumo(vazia || null);
+  });
   $('#nc-add', el).addEventListener('click', () => { const l = linhaItem(); elItens.append(l); $('[data-ins]', l).focus(); });
   $('#nc-forn', el).addEventListener('change', () => { $$('.g-item', elItens).forEach(preencherPreco); recalc(); });
-  if (insumos.length) elItens.append(linhaItem());
+  elItens.append(linhaItem());
+  if (insInicial && insPorId.has(insInicial)) {
+    const lin = $('.g-item', elItens);
+    $('[data-ins]', lin).value = String(insInicial);
+    preencherPreco(lin); recalc();
+  }
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -241,7 +274,7 @@ async function novaCompra(el, ctx) {
 /* Modal: insumos que subiram mais de 5% e os produtos afetados (custo e preço sugerido novos). */
 async function alertaAltas(ctx, altas) {
   const corpo = h('div');
-  corpo.innerHTML = `<div class="aviso alerta mb-2">${ico('alerta')}<span>O custo médio destes insumos subiu mais de 5%. Confira se os preços de venda ainda dão a margem que você quer.</span></div>`;
+  corpo.innerHTML = `<div class="aviso alerta mb-2">${ico('alerta')}<span>O custo médio destes insumos subiu mais de 5%. Produtos com preço automático já acompanharam; confira os de preço fixado.</span></div>`;
   corpo.append(tabela([
     { titulo: 'Insumo', principal: true, render: a => `<span class="forte">${esc(a.nome)}</span>` },
     { titulo: 'Custo antes', alinhar: 'dir', render: a => esc(brlU(a.custo_antes)) },
@@ -263,10 +296,9 @@ async function alertaAltas(ctx, altas) {
         prodBox.innerHTML = '<h3 class="g-h3">Produtos afetados</h3>';
         prodBox.append(tabela([
           { titulo: 'Produto', principal: true, render: p => `<a class="link forte" href="#/produtos/${p.id}">${esc(p.nome)}</a>` },
-          { titulo: 'Custo novo', alinhar: 'dir', render: p => `${esc(brlU(p.custo))}<span class="g-por">/${esc(p.unidade_venda)}</span>` },
-          { titulo: 'Preço atual', alinhar: 'dir', render: p => esc(brl(p.preco_venda)) },
-          { titulo: 'Margem real', alinhar: 'dir', render: p => (p.margem_real_pct === null ? '—' : selo(pct(p.margem_real_pct, 1), +p.margem_real_pct < alvo(p) ? 'perigo' : 'ok')) },
-          { titulo: 'Preço sugerido', alinhar: 'dir', render: p => `<span class="forte ${+p.preco_sugerido > +p.preco_venda ? 'alerta-t' : ''}">${esc(brl(p.preco_sugerido))}</span>` }
+          { titulo: 'Custo novo', alinhar: 'dir', render: p => `<span>${esc(brlU(p.custo))}<span class="g-por">/${esc(p.unidade_venda)}</span></span>` },
+          { titulo: 'Preço de venda', alinhar: 'dir', render: p => `<span><span class="forte">${esc(brl(p.preco_atual))}</span> <small class="mudo">${p.preco_automatico ? 'automático' : 'fixado'}</small></span>` },
+          { titulo: 'Margem real', alinhar: 'dir', render: p => (p.margem_real_pct === null ? '—' : selo(pct(p.margem_real_pct, 1), +p.margem_real_pct < alvo(p) - 0.05 ? 'perigo' : 'ok')) }
         ], prods));
       } catch (e) { prodBox.innerHTML = erroHTML(e); }
     }

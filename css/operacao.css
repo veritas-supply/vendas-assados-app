@@ -1,4 +1,4 @@
-/* Estilos das telas de operação: painel, vender, vendas, encomendas, produção, caixa.
+/* Estilos das telas de operação: painel, vender, vendas, encomendas, caixa.
    Só tokens (var(--…)); o tema escuro vem de tokens.css. */
 
 /* ======================================================= Comuns */
@@ -17,14 +17,13 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .painel-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:18px}
 .painel-cab h2{font-size:24px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
 .atalhos{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:14px;margin-bottom:20px}
-.atalho{display:flex;align-items:center;gap:14px;min-height:76px;padding:14px 18px;border-radius:var(--raio-cartao);background:var(--cartao);border:1px solid var(--borda);box-shadow:var(--sombra-1);text-align:left;transition:border-color var(--t-padrao),box-shadow var(--t-padrao),transform var(--t-pressionar)}
-.atalho:hover{border-color:var(--realce);box-shadow:var(--sombra-2)}
+.atalho{display:flex;align-items:center;gap:14px;min-height:76px;padding:14px 18px;border-radius:var(--raio-cartao);background:var(--cartao);border:1px solid var(--borda);box-shadow:var(--sombra-1);text-align:left}
 .atalho:active{transform:scale(.98)}
 .atalho b{display:block;font-size:16.5px;font-weight:600;line-height:1.3}
 .atalho small{display:block;font-size:13px;color:var(--texto-2);line-height:1.35}
 .atalho-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--marca-suave);color:var(--marca-texto);flex:none}
 .atalho.principal{background:var(--marca);border-color:var(--marca);color:var(--texto-sobre-marca)}
-.atalho.principal:hover{background:var(--marca-hover)}
+.atalho.principal:hover{background:var(--marca-hover);border-color:var(--marca-hover)}
 .atalho.principal small{color:inherit;opacity:.82}
 .atalho.principal .atalho-ic{background:color-mix(in srgb,var(--texto-sobre-marca) 16%,transparent);color:inherit}
 .alertas{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
@@ -46,8 +45,6 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .pdv-cats{flex:1;min-width:0}
 .pdv-aviso{align-items:center;margin-bottom:14px}
 .pdv-aviso .btn{flex:none}
-.pdv-prod-est{display:inline-flex;align-items:center;gap:4px}
-.pdv-prod-est .ico{width:13px;height:13px}
 @media (min-width:980px){.pdv-carrinho{display:flex;flex-direction:column}}
 .carrinho-topo h2{display:flex;align-items:center;gap:8px}
 .carrinho-vazio{display:flex;flex-direction:column;align-items:center;gap:10px}
@@ -102,7 +99,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 /* ======================================================= Vendas do dia */
 .vendas-cab{align-items:center}
 .totais-forma{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:20px}
-.tf{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:8px;padding:12px 16px;border-radius:14px;background:var(--cartao);border:1px solid var(--borda);box-shadow:var(--sombra-1);text-align:left;min-width:0;transition:border-color var(--t-pressionar),background var(--t-pressionar)}
+.tf{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:8px;padding:12px 16px;border-radius:var(--raio-cartao);background:var(--cartao);border:1px solid var(--borda);box-shadow:var(--sombra-1);text-align:left;min-width:0}
 .tf>span{font-size:13.5px;color:var(--texto-2);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tf>.ico{color:var(--marca-texto)}
 .tf b{grid-column:1/-1;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3}
@@ -111,7 +108,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .tf-geral{background:var(--marca-suave);border-color:var(--marca-200)}
 .tf-geral b{color:var(--marca-texto)}
 [data-tema=escuro] .tf-geral{border-color:var(--marca-600)}
-button.tf:hover{border-color:var(--borda-campo)}
+.tf-geral:hover{border-color:var(--marca-300)}
 button.tf.ativo{border-color:var(--marca);box-shadow:0 0 0 1px var(--marca)}
 .tf-canc b{color:var(--perigo);font-size:18px}
 .filtros-venda select{width:auto;min-width:170px;height:38px}
@@ -119,6 +116,7 @@ button.tf.ativo{border-color:var(--marca);box-shadow:0 0 0 1px var(--marca)}
 .itens-resumo{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:420px}
 .pendentes{border-color:var(--alerta);background:linear-gradient(0deg,var(--cartao),var(--cartao)) padding-box}
 .pendentes h2{display:flex;align-items:center;gap:8px;color:var(--alerta)}
+.pendentes:hover{border-color:var(--alerta)}
 .pend-lista{list-style:none;margin:0;padding:0}
 .pend-lista li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--borda)}
 .pend-lista li:first-child{border-top:0;padding-top:0}
@@ -130,19 +128,19 @@ button.tf.ativo{border-color:var(--marca);box-shadow:0 0 0 1px var(--marca)}
 .venda-det .lista-def dt{display:flex;align-items:center;gap:6px}
 
 /* ======================================================= Encomendas */
-.produzir{margin-bottom:20px;background:linear-gradient(135deg,var(--marca-suave),var(--cartao) 60%);border-color:var(--marca-200)}
-[data-tema=escuro] .produzir{border-color:var(--marca-600)}
-.produzir h2{display:flex;align-items:center;gap:8px}
-.produzir-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-.produzir-item{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:var(--cartao);border:1px solid var(--borda)}
-.produzir-item b{font-size:15px}
-.produzir-item>span{font-size:14px;color:var(--texto-2)}
-.produzir-q{font-size:18px;font-weight:700;color:var(--texto);font-variant-numeric:tabular-nums}
-.produzir-item small{font-size:12.5px;font-weight:500}
+.preparar{margin-bottom:20px;background:linear-gradient(135deg,var(--marca-suave),var(--cartao) 60%);border-color:var(--marca-200)}
+[data-tema=escuro] .preparar{border-color:var(--marca-600)}
+.cartao.preparar:hover{border-color:var(--marca-300)}
+.preparar h2{display:flex;align-items:center;gap:8px}
+.preparar-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.preparar-item{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:var(--cartao);border:1px solid var(--borda)}
+.preparar-item b{font-size:15px}
+.preparar-item>span{font-size:14px;color:var(--texto-2)}
+.preparar-q{font-size:18px;font-weight:700;color:var(--texto);font-variant-numeric:tabular-nums}
 .enc-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
 .enc{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:var(--raio-cartao);background:var(--cartao);border:1px solid var(--borda);box-shadow:var(--sombra-1);min-width:0}
 .enc.fechada{opacity:.72}
-.enc.atrasada{border-color:var(--perigo)}
+.enc.atrasada,.enc.atrasada:hover{border-color:var(--perigo)}
 .enc-cab{display:flex;align-items:flex-start;gap:12px}
 .enc-cab h3{font-size:16.5px;font-weight:600;line-height:1.3}
 .enc-quando{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:60px;padding:6px 8px;border-radius:10px;background:var(--marca-suave);color:var(--marca-texto);line-height:1.2}
@@ -167,39 +165,6 @@ button.tf.ativo{border-color:var(--marca);box-shadow:0 0 0 1px var(--marca)}
 .enc-linha .entrada{height:40px}
 .enc-linha .btn-ic{height:40px}
 .enc-linha-obs{grid-column:1/-1}
-
-/* ======================================================= Produção */
-.assei h2,.produzir h2{display:flex;align-items:center;gap:8px}
-.prod-escolha{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
-.prod-op{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px 12px 18px;border-radius:12px;border:1.5px solid var(--borda);background:var(--cartao);text-align:left;overflow:hidden;transition:border-color var(--t-pressionar),background var(--t-pressionar)}
-.prod-op::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--cor,var(--marca))}
-.prod-op b{font-size:15px;line-height:1.3}
-.prod-op small{font-size:12.5px;color:var(--texto-2);font-variant-numeric:tabular-nums}
-.prod-op:hover{border-color:var(--borda-campo)}
-.prod-op[aria-checked=true]{border-color:var(--marca);background:var(--marca-suave)}
-.prod-op[aria-checked=true] b{color:var(--marca-texto)}
-.assei .valores-rapidos{margin-top:4px}
-.assei .valores-rapidos button{height:34px;padding:0 12px;font-size:14px}
-.previa{margin-top:18px}
-.previa:empty{display:none}
-.previa-cab{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-size:14.5px}
-.previa-tab{font-size:14px}
-.previa-tab td{padding:8px 12px}
-.previa-res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
-.previa-res div{padding:10px 12px;border-radius:10px;background:var(--apoio)}
-.previa-res dt{font-size:12.5px;color:var(--texto-2)}
-.previa-res dd{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
-.assei .form-acoes{margin-top:18px}
-.fech-perdido{text-align:right;line-height:1.25}
-.fech-perdido small{display:block;font-size:12.5px;color:var(--texto-2)}
-.fech-perdido b{font-size:20px;font-variant-numeric:tabular-nums;color:var(--texto-2)}
-.fech-perdido.tem b{color:var(--perigo)}
-.fech-lista{list-style:none;margin:0;padding:0 24px 8px}
-.fech-lista li{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--borda)}
-.fech-lista li:first-child{border-top:0}
-.fech-lista b{display:block;font-size:15px}
-.fech-lista small{display:block;font-size:13px;color:var(--texto-2)}
-.fech-lista li.deixado{opacity:.7}
 
 /* ======================================================= Caixa */
 .abrir-caixa{max-width:460px;margin:4vh auto 0;align-items:center;text-align:center;padding:32px 28px}
@@ -228,6 +193,7 @@ button.tf.ativo{border-color:var(--marca);box-shadow:0 0 0 1px var(--marca)}
 /* ======================================================= Telas menores */
 @media (max-width:1100px){
   .atalhos{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .atalhos>.atalho:last-child:nth-child(even){grid-column:1/-1}
 }
 @media (max-width:979.98px){
   .pdv-topo{gap:10px}
@@ -273,14 +239,7 @@ button.tf.ativo{border-color:var(--marca);box-shadow:0 0 0 1px var(--marca)}
   .enc{padding:14px}
   .enc-linha{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}
   .enc-linha select{grid-column:1/-1}
-  .produzir-grade{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .prod-escolha{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .previa-res{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  .previa-res div{padding:8px}
-  .previa-res dd{font-size:15px}
-  .fech-lista{padding:0 16px 8px}
-  .fech-lista li{flex-wrap:wrap}
-  .fech-lista li .cresce{flex:1 1 100%}
+  .preparar-grade{grid-template-columns:repeat(2,minmax(0,1fr))}
   .abrir-caixa{margin-top:0;padding:24px 18px}
 }
 
@@ -293,10 +252,6 @@ button.tf.ativo{border-color:var(--marca);box-shadow:0 0 0 1px var(--marca)}
 .pag-dica .link.ativo{color:var(--sucesso)}
 .pdv-prod:has(.pdv-prod-qtd) .pdv-prod-nome{padding-right:52px}
 @media (min-width:980px){.pdv-topo{align-items:flex-start}}
-.previa-tab{table-layout:auto}
-.previa-tab th{white-space:normal;padding:8px 6px}
-.previa-tab td{padding:8px 6px}
-.previa-tab td.dir{white-space:nowrap}
 .venda-num{font-size:12.5px;font-weight:600;color:var(--texto-2)}
 @media (max-width:979.98px){.tab.responsiva td.so-computador{display:none !important}}
 @media (max-width:640px){

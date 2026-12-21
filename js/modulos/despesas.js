@@ -23,7 +23,7 @@ export async function render(el, ctx) {
         <div id="d-lista">${carregando()}</div></section>
       <div class="c4 pilha">
         <section class="cartao"><div class="cartao-topo"><div><h2>Por categoria</h2></div></div><div id="d-rosca"></div></section>
-        <section class="cartao"><div class="cartao-topo"><div><h2>Fixas × variáveis</h2><p class="sub">Fixas entram no ponto de equilíbrio dos Resultados.</p></div></div><div id="d-tipos"></div></section>
+        <section class="cartao"><div class="cartao-topo"><div><h2>Fixas × variáveis</h2><p class="sub">Todas entram no lucro dos Resultados; as fixas também no ponto de equilíbrio.</p></div></div><div id="d-tipos"></div></section>
       </div>
     </div>`;
   $('#d-mes', el).append(seletorMes(mesEscolhido, v => { mesEscolhido = v; carregar(); }));

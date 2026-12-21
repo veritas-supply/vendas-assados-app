@@ -13,7 +13,8 @@
        .order(col, { ascending }) · .limit(n) · .range(de, ate) · .single() · .maybeSingle() · .throwOnError()
        → await devolve { data, error, count }  (igual ao supabase-js; o helper q() do sb.js funciona igual)
      sb.rpc(nome, args) → as funções do contrato §3, em versão simplificada (custos, estoque, caixa, relatórios).
-   Views: v_produtos e v_insumos são calculadas na hora.
+   Views: v_produtos (com preco_atual: automático ou fixado) e v_insumos são calculadas na hora.
+   Como o banco (0002): não há produção em lote; a venda baixa os insumos pela ficha técnica.
    Regras imitadas: unique de categorias (tipo, nome) e bloqueio de exclusão de registro referenciado (FK). */
 
 import { hojeISO, somarDias } from './ui.js';
@@ -38,7 +39,7 @@ const PADROES = {
   categorias: { ordem: 0, ativo: true },
   fornecedores: { ativo: true },
   insumos: { estoque_atual: 0, custo_medio: 0, estoque_minimo: 0, ativo: true },
-  produtos: { controle: 'producao', rendimento_pct: 100, preco_venda: 0, margem_alvo_pct: null, estoque_pronto: 0, custo_pronto: 0, ordem: 0, cor: null, ativo: true },
+  produtos: { controle: 'venda', rendimento_pct: 100, preco_venda: 0, preco_automatico: true, margem_alvo_pct: null, estoque_pronto: 0, custo_pronto: 0, ordem: 0, cor: null, ativo: true },
   formas_pagamento: { taxa_pct: 0, ordem: 0, ativo: true },
   despesas: { pago: true, pago_do_caixa: false, recorrente: false, tipo: 'variavel' },
   encomendas: { status: 'aberta', sinal: 0, total_previsto: 0 },
@@ -87,13 +88,14 @@ function dadosExemplo() {
       add('precos_fornecedor', { fornecedor_id: forn[f].id, insumo_id: ins[k].id, preco: custo, atualizado_em: agora() });
     });
   const prod = {};
-  [['frango', 'Frango assado', 'Assados', 'un', 'producao', 100, 45.9, 14, 'var(--g1)'],
-   ['meio', 'Meio frango', 'Assados', 'un', 'producao', 100, 25.9, 6, 'var(--g1)'],
-   ['costela', 'Costela assada', 'Assados', 'kg', 'producao', 60, 89.9, 7.4, 'var(--g2)'],
-   ['farofa', 'Farofa', 'Acompanhamentos', 'un', 'venda', 100, 10, 0, 'var(--g3)'],
-   ['maionese', 'Maionese', 'Acompanhamentos', 'un', 'venda', 100, 12, 0, 'var(--g3)'],
-   ['refri', 'Refrigerante lata', 'Bebidas', 'un', 'venda', 100, 6, 0, 'var(--g5)']]
-    .forEach(([k, nome, c, un, ctrl, rend, preco, est, cor], i) => { prod[k] = add('produtos', { nome, categoria_id: cat[c], unidade_venda: un, controle: ctrl, rendimento_pct: rend, preco_venda: preco, estoque_pronto: est, ordem: i, cor, descricao: null }); });
+  // preço 0 + automático = segue o preço calculado; preço > 0 = fixado
+  [['frango', 'Frango assado', 'Assados', 'un', 100, 0, 'var(--g1)'],
+   ['meio', 'Meio frango', 'Assados', 'un', 100, 0, 'var(--g1)'],
+   ['costela', 'Costela assada', 'Assados', 'kg', 60, 109.9, 'var(--g2)'],
+   ['farofa', 'Farofa', 'Acompanhamentos', 'un', 100, 10, 'var(--g3)'],
+   ['maionese', 'Maionese', 'Acompanhamentos', 'un', 100, 0, 'var(--g3)'],
+   ['refri', 'Refrigerante lata', 'Bebidas', 'un', 100, 6, 'var(--g5)']]
+    .forEach(([k, nome, c, un, rend, preco, cor], i) => { prod[k] = add('produtos', { nome, categoria_id: cat[c], unidade_venda: un, controle: 'venda', rendimento_pct: rend, preco_venda: preco, preco_automatico: !(preco > 0), ordem: i, cor, descricao: null }); });
   const ficha = (p, i, qq) => add('ficha_tecnica', { produto_id: prod[p].id, insumo_id: ins[i].id, quantidade: qq });
   ficha('frango', 'frango', 1); ficha('frango', 'tempero', 0.05); ficha('frango', 'emb', 1); ficha('frango', 'carvao', 0.4);
   ficha('meio', 'frango', 0.5); ficha('meio', 'tempero', 0.025); ficha('meio', 'emb', 1); ficha('meio', 'carvao', 0.2);
@@ -101,7 +103,8 @@ function dadosExemplo() {
   ficha('farofa', 'farinha', 0.15); ficha('farofa', 'pote', 1);
   ficha('maionese', 'maionese', 0.2); ficha('maionese', 'pote', 1);
   ficha('refri', 'refri', 1);
-  for (const p of db.produtos) p.custo_pronto = p.controle === 'producao' ? custoProduto(db, p.id) : 0;
+  const cfg0 = db.configuracoes[0];
+  const precoDe = p => precoAtual(db, cfg0, p);
 
   // 30 dias de vendas
   const rnd = aleatorio(20261221);
@@ -128,8 +131,8 @@ function dadosExemplo() {
       let sub = 0, custo = 0;
       for (const [p, qq] of itens) {
         const cu = custoProduto(db, p.id);
-        const st = r2(qq * p.preco_venda);
-        add('itens_venda', { venda_id: venda.id, produto_id: p.id, descricao: p.nome, unidade: p.unidade_venda, quantidade: qq, preco_unitario: p.preco_venda, custo_unitario: cu, subtotal: st, criado_em: ts });
+        const st = r2(qq * precoDe(p));
+        add('itens_venda', { venda_id: venda.id, produto_id: p.id, descricao: p.nome, unidade: p.unidade_venda, quantidade: qq, preco_unitario: precoDe(p), custo_unitario: cu, subtotal: st, criado_em: ts });
         sub += st; custo += cu * qq;
       }
       const taxa = r2(sub * forma.taxa_pct / 100);
@@ -141,7 +144,6 @@ function dadosExemplo() {
       const c = caixa; const esp = 100 + db.pagamentos.filter(p => p.tipo === 'dinheiro' && db.vendas.find(v => v.id === p.venda_id)?.caixa_id === c.id).reduce((a, p) => a + p.valor, 0);
       Object.assign(c, { esperado_dinheiro: r2(esp), contado_dinheiro: r2(esp - (d % 7 === 0 ? 5 : 0)), diferenca: d % 7 === 0 ? -5 : 0 });
     }
-    add('producoes', { data: dia, produto_id: prod.frango.id, qtd_base: fimSemana ? 30 : 15, qtd_pronta: fimSemana ? 30 : 15, rendimento_real: null, custo_total: r2((fimSemana ? 30 : 15) * prod.frango.custo_pronto), custo_unitario: prod.frango.custo_pronto, observacao: null, criado_em: `${dia}T12:00:00.000Z` });
   }
   // despesas do mês
   const mes = hoje.slice(0, 8);
@@ -149,11 +151,11 @@ function dadosExemplo() {
    ['DAS MEI', 'DAS', 'fixa', 75.6, '20', true], ['Gás', 'Gás e carvão', 'variavel', 380, '08', false], ['Conserto da churrasqueira', 'Manutenção', 'variavel', 250, '12', false]]
     .forEach(([descricao, c, tipo, valor, dia, rec]) => add('despesas', { data: mes + dia, descricao, categoria_id: cat[c], tipo, valor, pago: true, pago_do_caixa: false, caixa_id: null, recorrente: rec, observacao: null }));
   // encomendas
-  const e1 = add('encomendas', { cliente: 'Dona Maria', telefone: '(11) 95555-1234', retirada_em: `${hoje}T15:00:00.000Z`, status: 'aberta', sinal: 20, sinal_forma_id: fp.pix.id, total_previsto: 101.8, observacao: 'Bem passado' });
-  add('itens_encomenda', { encomenda_id: e1.id, produto_id: prod.frango.id, quantidade: 2, preco_unitario: 45.9, observacao: null });
+  const e1 = add('encomendas', { cliente: 'Dona Maria', telefone: '(11) 95555-1234', retirada_em: `${hoje}T15:00:00.000Z`, status: 'aberta', sinal: 20, sinal_forma_id: fp.pix.id, total_previsto: r2(2 * precoDe(prod.frango) + 10), observacao: 'Bem passado' });
+  add('itens_encomenda', { encomenda_id: e1.id, produto_id: prod.frango.id, quantidade: 2, preco_unitario: precoDe(prod.frango), observacao: null });
   add('itens_encomenda', { encomenda_id: e1.id, produto_id: prod.farofa.id, quantidade: 1, preco_unitario: 10, observacao: null });
-  const e2 = add('encomendas', { cliente: 'Carlos (obra)', telefone: '(11) 94444-9876', retirada_em: `${somarDias(hoje, 1)}T14:30:00.000Z`, status: 'aberta', sinal: 0, total_previsto: 179.8, observacao: null });
-  add('itens_encomenda', { encomenda_id: e2.id, produto_id: prod.costela.id, quantidade: 2, preco_unitario: 89.9, observacao: null });
+  const e2 = add('encomendas', { cliente: 'Carlos (obra)', telefone: '(11) 94444-9876', retirada_em: `${somarDias(hoje, 1)}T14:30:00.000Z`, status: 'aberta', sinal: 0, total_previsto: 219.8, observacao: null });
+  add('itens_encomenda', { encomenda_id: e2.id, produto_id: prod.costela.id, quantidade: 2, preco_unitario: 109.9, observacao: null });
   return { db, seq };
 }
 
@@ -170,12 +172,18 @@ function custoProduto(db, id) {
   return r4(c);
 }
 function precoSugerido(cfg, custo, margem) {
-  const div = 1 - ((+cfg.despesas_fixas_pct || 0) + (+cfg.impostos_pct || 0) + (+cfg.taxa_media_pct || 0) + (+margem || 0)) / 100;
+  const div = 1 - ((+(cfg.despesas_fixas_pct ?? 15)) + (+cfg.impostos_pct || 0) + (+(cfg.taxa_media_pct ?? 2)) + (+(margem ?? cfg.margem_padrao_pct ?? 20))) / 100;
   if (div <= 0) return null;
-  let p = custo / div;
-  const arr = +cfg.arredondamento || 0;
-  if (arr > 0) { const base = Math.floor(p); p = base + arr >= p - 1e-9 ? base + arr : base + 1 + arr; }
+  let p = r2(custo / div);
+  const arr = +(cfg.arredondamento ?? 0.9);
+  if (arr > 0 && arr < 1) { const base = Math.floor(p); p = base + arr >= p ? base + arr : base + 1 + arr; }
   return r2(p);
+}
+// como preco_produto() do banco: automático (com custo) = sugerido; senão o preço fixado
+function precoAtual(db, cfg, p) {
+  const custo = custoProduto(db, p.id);
+  const sug = custo > 0 ? precoSugerido(cfg, custo, p.margem_alvo_pct) : null;
+  return p.preco_automatico !== false && custo > 0 && sug !== null ? sug : r2(+p.preco_venda || 0);
 }
 
 // ------------------------------------------------------------------ banco em memória
@@ -187,6 +195,11 @@ class Banco {
     if (!estado?.db) { estado = dadosExemplo(); }
     this.db = estado.db; this.seq = estado.seq;
     for (const t of TABELAS) this.db[t] ??= [];
+    // dados salvos antes do 0002: produção desligada e preço digitado vira preço fixado
+    for (const p of this.db.produtos) {
+      if (p.preco_automatico === undefined) p.preco_automatico = !(+p.preco_venda > 0);
+      p.controle = 'venda'; p.estoque_pronto = 0;
+    }
     this.salvar();
   }
   salvar() { try { localStorage.setItem(CHAVE, JSON.stringify({ db: this.db, seq: this.seq })); } catch (e) { console.warn('demo: não salvou', e); } }
@@ -197,11 +210,13 @@ class Banco {
       const cfg = this.cfg();
       return this.db.produtos.map(p => {
         const custo = custoProduto(this.db, p.id);
-        const preco = +p.preco_venda || 0;
-        const enc = ((+cfg.despesas_fixas_pct || 0) + (+cfg.impostos_pct || 0) + (+cfg.taxa_media_pct || 0)) / 100;
-        return { ...p, categoria_nome: this.db.categorias.find(c => c.id === p.categoria_id)?.nome ?? null, custo,
-          margem_real_pct: preco > 0 ? r2((preco - custo - preco * enc) / preco * 100) : null,
-          preco_sugerido: precoSugerido(cfg, custo, p.margem_alvo_pct ?? cfg.margem_padrao_pct) };
+        const preco = precoAtual(this.db, cfg, p);
+        const enc = ((+(cfg.despesas_fixas_pct ?? 15)) + (+cfg.impostos_pct || 0) + (+(cfg.taxa_media_pct ?? 2))) / 100;
+        const cat = this.db.categorias.find(c => c.id === p.categoria_id);
+        return { ...p, categoria_nome: cat?.nome ?? null, categoria_ordem: cat ? cat.ordem : 999, custo,
+          preco_sugerido: custo > 0 ? precoSugerido(cfg, custo, p.margem_alvo_pct) : null,
+          preco_atual: preco, margem_desejada_pct: +(p.margem_alvo_pct ?? cfg.margem_padrao_pct ?? 20),
+          margem_real_pct: preco > 0 ? r2((preco - custo - preco * enc) / preco * 100) : null };
       });
     }
     if (t === 'v_insumos') {
@@ -407,10 +422,12 @@ function criarRPCs(b) {
   const novo = (t, o) => { const l = { id: b.proximo(t), owner: DEMO_UID, criado_em: agora(), ...(PADROES[t] || {}), ...o }; db[t].push(l); return l; };
   const caixaAberto = () => db.caixas.find(c => !c.fechado_em) || null;
   const mov = o => novo('movimentos_estoque', { data_hora: agora(), observacao: null, ...o });
+  // ficha de produto kg é por 1 kg cru: vender 1 kg assado baixa ficha × 100 ÷ rendimento
   const baixarInsumos = (produto, qq, tipo, origem, origemId) => {
+    const fator = produto.unidade_venda === 'kg' ? 100 / (+produto.rendimento_pct > 0 ? +produto.rendimento_pct : 100) : 1;
     for (const f of db.ficha_tecnica.filter(x => x.produto_id === produto.id)) {
       const i = db.insumos.find(x => x.id === f.insumo_id); if (!i) continue;
-      const q = r4(f.quantidade * qq);
+      const q = Math.round(f.quantidade * qq * fator * 1000) / 1000;
       i.estoque_atual = r4(i.estoque_atual - q);
       mov({ insumo_id: i.id, tipo, quantidade: -q, custo_unitario: i.custo_medio, origem, origem_id: origemId });
     }
@@ -434,7 +451,7 @@ function criarRPCs(b) {
       if (p.encomenda_id && !enc) erro('Encomenda não encontrada.');
       if (enc?.status === 'entregue') erro('Esta encomenda já foi entregue.');
       if (enc?.status === 'cancelada') erro('Esta encomenda está cancelada.');
-      for (const i of itens) if (i.preco_unitario === null || i.preco_unitario === undefined || i.preco_unitario === '') i.preco_unitario = db.produtos.find(x => x.id === +i.produto_id)?.preco_venda ?? 0;
+      for (const i of itens) if (i.preco_unitario === null || i.preco_unitario === undefined || i.preco_unitario === '') { const pr = db.produtos.find(x => x.id === +i.produto_id); i.preco_unitario = pr ? precoAtual(db, cfg(), pr) : 0; }
       const sub = r2(itens.reduce((a, i) => a + r2(i.quantidade * i.preco_unitario), 0));
       if ((+p.desconto || 0) > sub) erro(`O desconto (R$ ${(+p.desconto).toFixed(2)}) é maior que o valor dos itens (R$ ${sub.toFixed(2)}).`);
       const total = r2(sub - (+p.desconto || 0));
@@ -444,11 +461,10 @@ function criarRPCs(b) {
       let custo = 0;
       for (const it of itens) {
         const pr = db.produtos.find(x => x.id === +it.produto_id); if (!pr) erro('Produto não encontrado.');
-        const cu = pr.controle === 'producao' && pr.custo_pronto > 0 ? pr.custo_pronto : custoProduto(db, pr.id);
+        const cu = custoProduto(db, pr.id);
         novo('itens_venda', { venda_id: venda.id, produto_id: pr.id, descricao: pr.nome, unidade: pr.unidade_venda, quantidade: +it.quantidade, preco_unitario: +it.preco_unitario, custo_unitario: cu, subtotal: r2(it.quantidade * it.preco_unitario) });
-        custo += cu * it.quantidade;
-        if (pr.controle === 'producao') { pr.estoque_pronto = r4(pr.estoque_pronto - it.quantidade); mov({ produto_id: pr.id, tipo: 'venda', quantidade: -it.quantidade, custo_unitario: cu, origem: 'venda', origem_id: venda.id }); }
-        else baixarInsumos(pr, +it.quantidade, 'venda', 'venda', venda.id);
+        custo += r2(cu * it.quantidade);
+        baixarInsumos(pr, +it.quantidade, 'venda', 'venda', venda.id);
       }
       let taxas = 0, pendente = false;
       for (const pg of pags) {
@@ -552,38 +568,14 @@ function criarRPCs(b) {
     },
     registrar_producao: ({ p }) => {
       const pr = db.produtos.find(x => x.id === +p.produto_id); if (!pr) erro('Produto não encontrado.');
-      if (pr.controle !== 'producao') erro(`"${pr.nome}" é baixado direto na venda e não precisa de produção.`);
-      const base = +p.qtd_base; if (!(base > 0)) erro('Informe a quantidade produzida (maior que zero).');
-      const pronta = p.qtd_pronta ? +p.qtd_pronta : pr.unidade_venda === 'kg' ? Math.round(base * (pr.rendimento_pct > 0 ? pr.rendimento_pct : 100) * 10) / 1000 : base;
-      let custoTotal = 0;
-      for (const f of db.ficha_tecnica.filter(x => x.produto_id === pr.id)) { const i = db.insumos.find(x => x.id === f.insumo_id); custoTotal += f.quantidade * base * (i?.custo_medio || 0); }
-      const prod = novo('producoes', { data: p.data || hojeISO(), produto_id: pr.id, qtd_base: base, qtd_pronta: pronta, rendimento_real: pr.unidade_venda === 'kg' && p.qtd_pronta ? r2(pronta / base * 100) : null, custo_total: r2(custoTotal), custo_unitario: r4(custoTotal / pronta), observacao: p.observacao ?? null });
-      baixarInsumos(pr, base, 'producao_consumo', 'producao', prod.id);
-      pr.custo_pronto = pr.estoque_pronto <= 0 ? prod.custo_unitario : r4((pr.estoque_pronto * pr.custo_pronto + pronta * prod.custo_unitario) / (pr.estoque_pronto + pronta));
-      pr.estoque_pronto = r4(pr.estoque_pronto + pronta);
-      mov({ produto_id: pr.id, tipo: 'producao_entrada', quantidade: pronta, custo_unitario: prod.custo_unitario, origem: 'producao', origem_id: prod.id });
-      if (prod.rendimento_real) {
-        const ult = db.producoes.filter(x => x.produto_id === pr.id && x.rendimento_real).slice(-5);
-        pr.rendimento_pct = r2(ult.reduce((a, x) => a + x.rendimento_real, 0) / ult.length);
-      }
-      return { producao_id: prod.id, custo_total: prod.custo_total, custo_unitario: prod.custo_unitario, qtd_pronta: pronta };
-    },
-    excluir_producao: ({ p_id }) => {
-      const prod = db.producoes.find(x => x.id === +p_id); if (!prod) erro('Produção não encontrada.');
-      for (const m of db.movimentos_estoque.filter(x => x.origem === 'producao' && x.origem_id === prod.id && x.tipo !== 'estorno')) {
-        if (m.produto_id) { const pr = db.produtos.find(x => x.id === m.produto_id); pr.estoque_pronto = r4(pr.estoque_pronto - m.quantidade); }
-        if (m.insumo_id) { const i = db.insumos.find(x => x.id === m.insumo_id); i.estoque_atual = r4(i.estoque_atual - m.quantidade); }
-        mov({ produto_id: m.produto_id ?? null, insumo_id: m.insumo_id ?? null, tipo: 'estorno', quantidade: -m.quantidade, custo_unitario: m.custo_unitario, origem: 'producao', origem_id: prod.id });
-      }
-      db.producoes = db.producoes.filter(x => x.id !== prod.id);
-      return null;
+      erro(`"${pr.nome}" é baixado direto na venda e não precisa de produção.`);
     },
     registrar_perda: ({ p }) => {
       const q = +p.quantidade;
       if (!(q > 0)) erro('A quantidade perdida deve ser maior que zero.');
       const prv = p.produto_id ? db.produtos.find(x => x.id === +p.produto_id) : null;
-      if (prv && prv.controle !== 'producao') { baixarInsumos(prv, q * (prv.unidade_venda === 'kg' ? 100 / (prv.rendimento_pct > 0 ? prv.rendimento_pct : 100) : 1), 'perda', 'perda', null); return null; }
-      if (p.produto_id) { const pr = db.produtos.find(x => x.id === +p.produto_id); pr.estoque_pronto = r4(pr.estoque_pronto - q); mov({ produto_id: pr.id, tipo: 'perda', quantidade: -q, custo_unitario: pr.custo_pronto || custoProduto(db, pr.id), origem: 'perda', observacao: p.observacao ?? null }); }
+      if (p.produto_id && !prv) erro('Produto não encontrado.');
+      if (prv) { baixarInsumos(prv, q, 'perda', 'perda', null); return null; }
       else { const i = db.insumos.find(x => x.id === +p.insumo_id); i.estoque_atual = r4(i.estoque_atual - q); mov({ insumo_id: i.id, tipo: 'perda', quantidade: -q, custo_unitario: i.custo_medio, origem: 'perda', observacao: p.observacao ?? null }); }
       return null;
     },
@@ -595,7 +587,7 @@ function criarRPCs(b) {
     },
     salvar_encomenda: ({ p }) => {
       const itens = p.itens || [];
-      for (const i of itens) if (i.preco_unitario === null || i.preco_unitario === undefined || i.preco_unitario === '') i.preco_unitario = db.produtos.find(x => x.id === +i.produto_id)?.preco_venda ?? 0;
+      for (const i of itens) if (i.preco_unitario === null || i.preco_unitario === undefined || i.preco_unitario === '') { const pr = db.produtos.find(x => x.id === +i.produto_id); i.preco_unitario = pr ? precoAtual(db, cfg(), pr) : 0; }
       const total = r2(itens.reduce((a, i) => a + r2(i.quantidade * i.preco_unitario), 0));
       let e = p.id ? db.encomendas.find(x => x.id === +p.id) : null;
       if (p.id && !e) erro('Encomenda não encontrada.');
@@ -669,10 +661,12 @@ function criarRPCs(b) {
         pix_pendente_qtd: new Set(pend.map(p => p.venda_id)).size, pix_pendente_valor: r2(pend.reduce((a, p) => a + p.valor, 0)), caixa_aberto: !!caixaAberto(),
         encomendas_hoje: db.encomendas.filter(e => diaDe(e.retirada_em) === hoje && e.status !== 'cancelada').sort((a, b) => a.retirada_em.localeCompare(b.retirada_em)).map(e => ({ id: e.id, cliente: e.cliente, retirada_em: e.retirada_em, status: e.status, total_previsto: e.total_previsto })),
         estoque_baixo: db.insumos.filter(i => i.ativo && i.estoque_atual < i.estoque_minimo).sort((a, b) => a.nome.localeCompare(b.nome)).map(i => ({ id: i.id, nome: i.nome, estoque_atual: i.estoque_atual, estoque_minimo: i.estoque_minimo, unidade: i.unidade })),
-        produtos_hoje: [...db.produtos].sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome)).map(p => ({ ativo: p.ativo, controle: p.controle, produto_id: p.id, nome: p.nome, unidade: p.unidade_venda,
-          produzido: db.producoes.filter(x => x.produto_id === p.id && x.data === hoje).reduce((a, x) => a + x.qtd_pronta, 0),
-          vendido: r4(db.itens_venda.filter(i => i.produto_id === p.id && idsHoje.has(i.venda_id)).reduce((a, i) => a + i.quantidade, 0)),
-          estoque_pronto: p.estoque_pronto })).filter(x => (x.ativo && x.controle === 'producao') || x.produzido || x.vendido).map(({ ativo, controle, ...x }) => x),
+        produtos_hoje: Object.values(db.itens_venda.filter(i => idsHoje.has(i.venda_id)).reduce((ag, i) => {
+          const p = db.produtos.find(x => x.id === i.produto_id);
+          ag[i.produto_id] ??= { produto_id: i.produto_id, nome: p?.nome ?? i.descricao, unidade: p?.unidade_venda ?? i.unidade, vendido: 0, valor: 0 };
+          ag[i.produto_id].vendido = r4(ag[i.produto_id].vendido + i.quantidade); ag[i.produto_id].valor = r2(ag[i.produto_id].valor + i.subtotal);
+          return ag;
+        }, {})).sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome)),
         ultimos_14_dias: Array.from({ length: 14 }, (_, k) => {
           const d = somarDias(hoje, k - 13); const v = vendasValidas(d, d);
           return { dia: d, receita: r2(v.reduce((a, x) => a + x.total, 0)), lucro: r2(v.reduce((a, x) => a + x.total - x.custo_total - x.taxas_total, 0)) };

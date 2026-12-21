@@ -9,7 +9,6 @@
          <button class="pdv-prod" style="--cor:var(--g1)">
            <span class="pdv-prod-nome">Frango assado</span>
            <span class="pdv-prod-preco">R$ 45,90 <small>/un</small></span>
-           <span class="pdv-prod-est">12 prontos</span>          (.baixo / .zero mudam a cor)
            <span class="pdv-prod-qtd">2</span>                    (contador no carrinho; opcional)
          </button>
        </div>
@@ -32,9 +31,8 @@
 .pdv-cats .chip{height:40px;font-size:15px;flex:none}
 
 .pdv-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
-.pdv-prod{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:118px;padding:16px 16px 14px 20px;border-radius:16px;background:var(--cartao);border:1px solid var(--borda);box-shadow:var(--sombra-1);text-align:left;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:transform var(--t-pressionar),border-color var(--t-padrao),box-shadow var(--t-padrao),background var(--t-pressionar)}
+.pdv-prod{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:118px;padding:16px 16px 14px 20px;border-radius:var(--raio-cartao);background:var(--cartao);border:1px solid var(--borda);box-shadow:var(--sombra-1);text-align:left;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .pdv-prod::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--cor,var(--marca))}
-.pdv-prod:hover{border-color:var(--realce);box-shadow:var(--sombra-2)}
 .pdv-prod:active{transform:scale(.97);background:var(--marca-suave)}
 .pdv-prod.tocou{animation:tocou .3s var(--curva)}
 @keyframes tocou{40%{transform:scale(.95);background:var(--marca-suave)}}
@@ -42,9 +40,7 @@
 .pdv-prod-nome{font-size:16.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-right:28px}
 .pdv-prod-preco{margin-top:auto;font-size:18px;font-weight:600;color:var(--marca-texto);font-variant-numeric:tabular-nums}
 .pdv-prod-preco small{font-size:13px;font-weight:500;color:var(--texto-2)}
-.pdv-prod-est{font-size:12.5px;color:var(--texto-2);font-variant-numeric:tabular-nums}
-.pdv-prod-est.baixo{color:var(--alerta);font-weight:600}
-.pdv-prod-est.zero{color:var(--perigo);font-weight:600}
+.pdv-prod-preco.sem-preco{color:var(--alerta);font-size:15px}
 .pdv-prod-kg{position:absolute;right:12px;bottom:12px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--texto-2);background:var(--apoio);border-radius:6px;padding:1px 6px}
 .pdv-prod-qtd{position:absolute;top:10px;right:10px;min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--marca);color:var(--texto-sobre-marca);display:grid;place-items:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;animation:pipoca .22s var(--curva)}
 @keyframes pipoca{from{transform:scale(.4);opacity:0}}
